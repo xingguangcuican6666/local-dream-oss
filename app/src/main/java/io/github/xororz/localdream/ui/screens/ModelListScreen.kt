@@ -3465,9 +3465,9 @@ internal fun ditTargetFileName(role: String, ditKind: String, sourceName: String
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun CustomDitModelDialog(
+internal fun CustomDitModelDialog(
     context: Context,
     deviceSupported: Boolean,
     onDismiss: () -> Unit,
@@ -3785,7 +3785,7 @@ private fun autoDitMime(role: String): String = if (role == DIT_ROLE_TOKENIZER) 
  *
  * Files are streamed: packages are several GB, so nothing is buffered whole.
  */
-suspend fun importDitModel(
+internal suspend fun importDitModel(
     context: Context,
     request: DitImportRequest,
     onProgress: (String) -> Unit,
