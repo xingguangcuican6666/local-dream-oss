@@ -195,7 +195,7 @@ jobs:
           sudo chown "$(id -u):$(id -g)" "${HEXAGON_SDK_DIR}"
           docker run --rm -v "${HEXAGON_SDK_DIR}:/out" "$HEXAGON_TOOLCHAIN_IMAGE" \
             sh -c 'cp -a /opt/hexagon/6.7.0.0/. /out/ && chmod -R u+w /out'
-          SDK_VERSION_DIR="${HEXAGON_SDK_DIR}/6.7.0.0"
+          SDK_VERSION_DIR="${HEXAGON_SDK_DIR}"
           echo "Hexagon SDK layout:"
           ls "${SDK_VERSION_DIR}"
           # The backend wants the SDK root itself (it reads hexagon_sdk.json
