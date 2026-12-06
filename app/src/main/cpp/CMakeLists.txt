@@ -5,7 +5,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Build and package against the same QNN SDK revision.
-set(QNN_SDK_ROOT "$ENV{QNN_SDK_ROOT}" CACHE PATH "Qualcomm AI Runtime SDK 2.51.0.260929")
+# Default to the QAIRT revision CI stages under /data/qairt; a local checkout
+# can still override QNN_SDK_ROOT in the environment or cache.
+if(NOT QNN_SDK_ROOT AND NOT "$ENV{QNN_SDK_ROOT}" STREQUAL "")
+    set(QNN_SDK_ROOT "$ENV{QNN_SDK_ROOT}" CACHE PATH "Qualcomm AI Runtime SDK 2.51.0.260929")
+endif()
+if(NOT QNN_SDK_ROOT)
+    set(QNN_SDK_ROOT "/data/qairt/2.51.0.260929" CACHE PATH "Qualcomm AI Runtime SDK 2.51.0.260929")
+endif()
 set(SAMPLE_APP_DIR "${CMAKE_CURRENT_BINARY_DIR}/3rdparty/SampleApp")
 file(COPY "${QNN_SDK_ROOT}/examples/QNN/SampleApp/SampleApp/"
     DESTINATION "${SAMPLE_APP_DIR}")

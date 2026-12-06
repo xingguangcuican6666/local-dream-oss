@@ -646,7 +646,8 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
         for (const auto &item_json : prepared.items) {
           GenerationRequest req = parseGenerationRequest(
               item_json, pipeline->isSdxl(), pipeline->isAnima(),
-              pipeline->supportsImg2Img(), pipeline->supportsUltrafix());
+              pipeline->supportsImg2Img(), pipeline->supportsReferenceEditing(),
+              pipeline->supportsUltrafix());
           auto result = runGenerationLocked(
               pipeline, req,
               [](int, int, const std::string &) {
