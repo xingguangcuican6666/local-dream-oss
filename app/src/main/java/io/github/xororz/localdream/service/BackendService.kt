@@ -533,7 +533,7 @@ class BackendService : Service() {
                     return false
                 }
                 command += listOf("--lib_dir", ditEngineDir.absolutePath)
-                if (DitEngine.usesConvRotWeights() && File(modelsDir, DitEngine.CONVROT_DIT).isFile) {
+                if (File(modelsDir, DitEngine.CONVROT_DIT).isFile) {
                     command += "--dit_convrot"
                 }
                 // The DiT engine lives in nativeLibraryDir, while the shared

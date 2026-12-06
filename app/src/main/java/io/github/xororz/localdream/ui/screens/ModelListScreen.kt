@@ -3453,16 +3453,17 @@ internal fun ditRoleForFileName(path: String): String? {
     }
 }
 
-internal fun ditTargetFileName(role: String, ditKind: String, sourceName: String): String {
+internal fun ditTargetFileName(role: String, sourceName: String): String {
     val extension = sourceName.substringAfterLast('.', "safetensors")
     return when (role) {
-        // On parts that need conv-rot weights the engine loads
-        // dit-convrot.safetensors and only falls back to dit.gguf/safetensors
-        // when BackendService does not pass --dit_convrot.
+        // A ConvRot-quantized part is only loadable through the engine's
+        // conv-rot path, which BackendService selects by the file existing; a
+        // plain part stays dit.safetensors / dit.gguf and loads normally.
         DIT_ROLE_DIT -> {
-            val convRot = ditKind in setOf("zimage", "klein") && DitEngine.usesConvRotWeights()
+            val name = sourceName.lowercase()
+            val convRot = extension == "safetensors" && ("convrot" in name || "conv_rot" in name || "w4a4" in name)
             when {
-                convRot && extension == "safetensors" -> DitEngine.CONVROT_DIT
+                convRot -> DitEngine.CONVROT_DIT
                 extension == "gguf" -> "dit.gguf"
                 else -> "dit.safetensors"
             }
@@ -3833,7 +3834,7 @@ internal suspend fun importDitModel(
         // Each entry pairs the source URI with the engine file name it becomes.
         val targets = request.files.mapValues { (role, uri) ->
             val name = getFileNameFromUri(context, uri) ?: "$role.bin"
-            uri to ditTargetFileName(role, request.ditKind, name)
+            uri to ditTargetFileName(role, name)
         }
 
         val zipTotalLength = request.zipUri?.let { uri ->
@@ -3882,7 +3883,7 @@ internal suspend fun importDitModel(
                             if (!entry.isDirectory && name.isNotEmpty() && !name.startsWith(".")) {
                                 val role = ditRoleForFileName(fullName)
                                 if (role != null && role !in targets) {
-                                    val target = ditTargetFileName(role, request.ditKind, name)
+                                    val target = ditTargetFileName(role, name)
                                     if (role !in zipUris) {
                                         zipUris[role] = target
                                         val out = File(modelDir, target).outputStream().buffered()
