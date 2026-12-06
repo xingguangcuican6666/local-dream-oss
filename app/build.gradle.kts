@@ -74,8 +74,17 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Debug builds are signed with the release key when it is present
+        // (local builds, the release job). A pull request has no keystore, and
+        // a missing storeFile fails packaging, so fall back to the debug key -
+        // the APK file names are unchanged.
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            val storeFile = file(project.findProperty("RELEASE_STORE_FILE") as String? ?: "keystore.jks")
+            signingConfig = if (storeFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {
