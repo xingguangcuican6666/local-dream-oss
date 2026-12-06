@@ -192,6 +192,10 @@ jobs:
           docker cp "${container_id}:/opt/hexagon/6.7.0.0/." "${SDK_VERSION_DIR}/"
           docker rm "${container_id}"
           sudo chown -R "$(id -u):$(id -g)" "${HEXAGON_SDK_ROOT}"
+          # The image ships the SDK read-only (555). Owning it is not enough:
+          # the backend's cmake helpers create dirs inside it, so restore the
+          # owner's write bit as well.
+          sudo chmod -R u+w "${HEXAGON_SDK_ROOT}"
           echo "Hexagon SDK layout:"
           ls "${HEXAGON_SDK_ROOT}" "${SDK_VERSION_DIR}"
           # The backend wants the versioned SDK root, not its parent.
