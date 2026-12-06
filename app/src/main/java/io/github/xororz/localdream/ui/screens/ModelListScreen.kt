@@ -3749,7 +3749,9 @@ internal fun CustomDitModelDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (modelName.isNotBlank() && missing.isEmpty() &&
+                    // A zip carries its own part names, so it can fill roles
+                    // the folder picker did not see yet.
+                    if (modelName.isNotBlank() && (missing.isEmpty() || zipUri != null) &&
                         (folderUri != null || zipUri != null)
                     ) {
                         onImport(
@@ -3763,7 +3765,8 @@ internal fun CustomDitModelDialog(
                         )
                     }
                 },
-                enabled = modelName.isNotBlank() && !isIdReserved && missing.isEmpty() &&
+                enabled = modelName.isNotBlank() && !isIdReserved &&
+                    (missing.isEmpty() || zipUri != null) &&
                     (folderUri != null || zipUri != null) && deviceSupported,
             ) {
                 Text(stringResource(R.string.custom_dit_model_import))
