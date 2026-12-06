@@ -33,9 +33,9 @@ android {
         applicationId = "io.github.xororz.localdream"
         minSdk = 28
 //        minSdk = 31
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 74
-        versionName = "2.8.1"
+        versionName = "3.0.0-alpha.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -75,7 +75,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-//            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

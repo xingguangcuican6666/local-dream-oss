@@ -50,6 +50,7 @@ import io.github.xororz.localdream.data.RemoteRepository
 import io.github.xororz.localdream.data.UpscalerRepository
 import io.github.xororz.localdream.navigation.popBackStackIfResumed
 import io.github.xororz.localdream.remote.RemoteProtocol
+import io.github.xororz.localdream.service.BackendService
 import io.github.xororz.localdream.service.BackgroundGenerationService
 import io.github.xororz.localdream.service.ModelDownloadService
 import io.github.xororz.localdream.ui.components.BlockingProgressOverlay
@@ -786,12 +787,22 @@ fun UpscaleScreen(navController: NavController, modifier: Modifier = Modifier) {
                                 resultBitmap.let { bmp ->
                                     withContext(Dispatchers.IO) {
                                         try {
+                                            val usePng = bmp.hasAlpha()
                                             val tempFile = File(
                                                 context.cacheDir,
-                                                "upscaled_temp_${System.currentTimeMillis()}.jpg",
+                                                "upscaled_temp_${System.currentTimeMillis()}." +
+                                                    if (usePng) "png" else "jpg",
                                             )
                                             FileOutputStream(tempFile).use { out ->
-                                                bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                                                bmp.compress(
+                                                    if (usePng) {
+                                                        Bitmap.CompressFormat.PNG
+                                                    } else {
+                                                        Bitmap.CompressFormat.JPEG
+                                                    },
+                                                    if (usePng) 100 else 95,
+                                                    out,
+                                                )
                                             }
                                             upscaledImageUri = Uri.fromFile(tempFile)
                                         } catch (e: Exception) {
@@ -835,11 +846,7 @@ sealed class BackendState {
 }
 
 fun prepareRuntimeDir(context: Context): File {
-    val runtimeDir = File(context.filesDir, "runtime_libs").apply {
-        if (!exists()) {
-            mkdirs()
-        }
-    }
+    val runtimeDir = BackendService.prepareRuntimeDirRoot(context.filesDir)
 
     try {
         val qnnlibsAssets = context.assets.list("qnnlibs")

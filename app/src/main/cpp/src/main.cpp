@@ -13,9 +13,10 @@
 #include "OpenAiCompat.hpp"
 #include "Pipeline.hpp"
 #include "PipelineAnima.hpp"
+#include "PipelineDit.hpp"
 #include "PipelineSd15Cpu.hpp"
 #include "PipelineSd15Npu.hpp"
-#include "PipelineSdxl.hpp"
+#include "PipelineSdxlMnn.hpp"
 #include "QnnRuntime.hpp"
 #include "RequestParser.hpp"
 #include "SDUtils.hpp"
@@ -47,38 +48,72 @@
 //   anima:   tokenizer.json tokenizer_t5.json token_emb.bin clip.bin
 //            unet_part1.bin unet_part2.bin vae_decoder.bin
 //            [vae_encoder.bin] (optional; enables img2img/inpaint)
+//   zimage/klein: tokenizer.json dit.safetensors (or dit.gguf) llm.gguf vae.safetensors
+//   qwen21:  tokenizer.json dit.safetensors llm.gguf llm_vision.gguf vae.safetensors
+//   krea2turbo: tokenizer.json dit.gguf llm.gguf llm_vision.gguf vae.safetensors
 // SD15/SDXL CLIP runs on MNN (CPU); Anima's CLIP (clip.bin) runs on QNN/HTP
 // (the C++ side still does the qwen token_emb lookup -> input_embedding).
 struct ServerOptions {
-  enum class ModelType { kSd15Cpu, kSd15Npu, kSdxl, kAnima };
+  enum class ModelType {
+    kSd15Cpu,
+    kSd15Npu,
+    kSdxl,
+    kSdxlMnn,
+    kAnima,
+    kZImage,
+    kFlux2Klein,
+    kQwenImage21,
+    kKrea2Turbo,
+  };
 
   int port = 8081;
   std::string listen_address = "127.0.0.1";
   ModelType type = ModelType::kSd15Npu;
   std::string model_dir;
   std::string lib_dir;
+  // Optional second library directory for DiT processes: --lib_dir keeps
+  // pointing at libdit_engine.so while this one supplies the QNN runtime used
+  // by the shared /upscale endpoint.
+  std::string qnn_lib_dir;
   std::string patch_path;
   std::string safety_checker_path;
   float nsfw_threshold = 0.5f;
   bool use_v_pred = false;
-  bool no_img2img = false;  // skip the VAE encoder entirely
+  // Modular pipelines skip their separate VAE encoder; DiT uses a monolithic
+  // VAE file, so the same switch gates img2img/inpaint requests there.
+  bool no_img2img = false;
   bool lowram = false;
   bool anima_seq_dit = false;  // (anima+lowram) never co-resident DiT halves
   bool openai_api_enabled = true;
   std::string api_key;
   bool upscaler_mode = false;
   bool convert_mode = false;
+  // Run all three DiT modules on the Hexagon NPU.
+  std::string dit_backend = "diffusion=HTP0,te=HTP0,vae=HTP0";
+  bool dit_convrot = false;
+  // Load a component lazily and discard its parameters at runner_end(). This
+  // keeps TE, DiT and VAE weights from remaining co-resident between stages;
+  // intra-component segment prefetch remains enabled for throughput.
+  std::string dit_params_backend = "all=disk";
+  int dit_threads = 4;
+  int dit_vae_tile_size = 64;
   bool convert_clip_skip_2 = false;
 
-  bool isSdxl() const { return type == ModelType::kSdxl; }
+  bool isSdxl() const { return type == ModelType::kSdxl || type == ModelType::kSdxlMnn; }
   bool isAnima() const { return type == ModelType::kAnima; }
-  bool isMnn() const { return type == ModelType::kSd15Cpu; }
+  bool isMnn() const { return type == ModelType::kSd15Cpu || type == ModelType::kSdxlMnn; }
+  // DiT formats served by libdit_engine.so: no fixed canvas, no QNN contexts.
+  bool isDit() const {
+    return type == ModelType::kZImage || type == ModelType::kFlux2Klein ||
+           type == ModelType::kQwenImage21 || type == ModelType::kKrea2Turbo;
+  }
 };
 
 static void showHelp() {
   std::cout
       << "Usage:\n"
-         "  stable_diffusion_core --type <sd15cpu|sd15npu|sdxl> "
+         "  stable_diffusion_core --type "
+         "<sd15cpu|sd15npu|sdxl|sdxlmnn|anima|zimage|klein|qwen21|krea2turbo> "
          "--model_dir <dir> [--lib_dir <dir>] [options]\n"
          "  stable_diffusion_core --upscaler_mode [--lib_dir <dir>] "
          "[options]\n"
@@ -86,7 +121,9 @@ static void showHelp() {
          "\n"
          "Modes:\n"
          "  --type <type>          Model format: sd15cpu (MNN), sd15npu "
-         "(QNN), sdxl (QNN), anima (QNN)\n"
+         "(QNN), sdxl (QNN), sdxlmnn (MNN), anima (QNN), "
+         "zimage/klein/qwen21/krea2turbo "
+         "(DiT engine)\n"
          "  --upscaler_mode        Upscale-only server, no diffusion model\n"
          "  --convert <dir>        Convert model.safetensors in <dir> to MNN "
          "and exit\n"
@@ -95,7 +132,9 @@ static void showHelp() {
          "  --model_dir <dir>      Directory with the fixed per-type model "
          "files\n"
          "  --lib_dir <dir>        Directory with libQnnHtp.so / "
-         "libQnnSystem.so (QNN types)\n"
+         "libQnnSystem.so (QNN types), or libdit_engine.so (DiT)\n"
+         "  --qnn_lib_dir <dir>    QNN runtime directory for upscaling from a "
+         "DiT process\n"
          "  --patch <file>         zstd resolution patch for unet.bin "
          "(sd15npu)\n"
          "  --safety_checker <f>   NSFW checker MNN model\n"
@@ -103,7 +142,8 @@ static void showHelp() {
          "Options:\n"
          "  --port <n>             HTTP port (default 8081)\n"
          "  --listen_all           Listen on 0.0.0.0 instead of 127.0.0.1\n"
-         "  --no_img2img           Do not load the VAE encoder\n"
+         "  --no_img2img           Disable img2img/inpaint; modular backends\n"
+         "                         also skip the VAE encoder\n"
          "  --use_v_pred           v-prediction model\n"
          "  --lowram               (sdxl/anima) load/release models per stage\n"
          "  --anima_seq_dit        (anima+lowram) never keep both DiT halves "
@@ -111,6 +151,7 @@ static void showHelp() {
          "  --no_openai_api        Disable OpenAI-compatible image routes\n"
          "  --api_key <key>        Require Bearer auth for OpenAI-compatible "
          "routes\n"
+         "  --dit_convrot          Use dit-convrot.safetensors with TE on disk\n"
          "  --clip_skip_2          (convert) export CLIP with skip 2\n"
          "  --log_level <n>        QNN log level\n"
          "  --version              Print QNN SDK build id\n"
@@ -131,6 +172,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
     OPT_TYPE,
     OPT_MODEL_DIR,
     OPT_LIB_DIR,
+    OPT_QNN_LIB_DIR,
     OPT_PORT,
     OPT_LISTEN_ALL,
     OPT_NO_IMG2IMG,
@@ -144,6 +186,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
     OPT_ANIMA_SEQ_DIT,
     OPT_NO_OPENAI_API,
     OPT_API_KEY,
+    OPT_DIT_CONVROT,
     OPT_LOG_LEVEL
   };
   static struct pal::Option s_longOptions[] = {
@@ -152,6 +195,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
       {"type", pal::required_argument, NULL, OPT_TYPE},
       {"model_dir", pal::required_argument, NULL, OPT_MODEL_DIR},
       {"lib_dir", pal::required_argument, NULL, OPT_LIB_DIR},
+      {"qnn_lib_dir", pal::required_argument, NULL, OPT_QNN_LIB_DIR},
       {"port", pal::required_argument, NULL, OPT_PORT},
       {"listen_all", pal::no_argument, NULL, OPT_LISTEN_ALL},
       {"no_img2img", pal::no_argument, NULL, OPT_NO_IMG2IMG},
@@ -165,6 +209,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
       {"anima_seq_dit", pal::no_argument, NULL, OPT_ANIMA_SEQ_DIT},
       {"no_openai_api", pal::no_argument, NULL, OPT_NO_OPENAI_API},
       {"api_key", pal::required_argument, NULL, OPT_API_KEY},
+      {"dit_convrot", pal::no_argument, NULL, OPT_DIT_CONVROT},
       {"log_level", pal::required_argument, NULL, OPT_LOG_LEVEL},
       {NULL, 0, NULL, 0}};
 
@@ -191,6 +236,9 @@ static ServerOptions processCommandLine(int argc, char **argv) {
         break;
       case OPT_LIB_DIR:
         opts.lib_dir = pal::g_optArg;
+        break;
+      case OPT_QNN_LIB_DIR:
+        opts.qnn_lib_dir = pal::g_optArg;
         break;
       case OPT_PORT:
         opts.port = std::stoi(pal::g_optArg);
@@ -232,6 +280,9 @@ static ServerOptions processCommandLine(int argc, char **argv) {
       case OPT_API_KEY:
         opts.api_key = pal::g_optArg;
         break;
+      case OPT_DIT_CONVROT:
+        opts.dit_convrot = true;
+        break;
       case OPT_LOG_LEVEL:
         logLevel = sample_app::parseLogLevel(pal::g_optArg);
         if (logLevel != QNN_LOG_LEVEL_MAX) {
@@ -248,12 +299,22 @@ static ServerOptions processCommandLine(int argc, char **argv) {
 
   if (typeStr == "sd15cpu")
     opts.type = ServerOptions::ModelType::kSd15Cpu;
+  else if (typeStr == "sdxlmnn")
+    opts.type = ServerOptions::ModelType::kSdxlMnn;
   else if (typeStr == "sdxl")
     opts.type = ServerOptions::ModelType::kSdxl;
   else if (typeStr == "sd15npu")
     opts.type = ServerOptions::ModelType::kSd15Npu;
   else if (typeStr == "anima")
     opts.type = ServerOptions::ModelType::kAnima;
+  else if (typeStr == "zimage")
+    opts.type = ServerOptions::ModelType::kZImage;
+  else if (typeStr == "klein")
+    opts.type = ServerOptions::ModelType::kFlux2Klein;
+  else if (typeStr == "qwen21")
+    opts.type = ServerOptions::ModelType::kQwenImage21;
+  else if (typeStr == "krea2turbo")
+    opts.type = ServerOptions::ModelType::kKrea2Turbo;
   else
     showHelpAndExit(typeStr.empty() ? "Missing --type"
                                     : "Invalid --type: " + typeStr);
@@ -308,6 +369,48 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
   const std::filesystem::path dir(opts.model_dir);
   const bool sdxl = opts.isSdxl();
   const bool anima = opts.isAnima();
+
+  // DiT models: the engine reads the weights itself, so the core
+  // only checks that the package is complete and hands over the paths. The
+  // engine .so ships in the APK's native library directory. Its FastRPC skels
+  // are copied from assets into the shared runtime directory at app startup.
+  if (opts.isDit()) {
+    std::string dit_path =
+        (dir / (opts.dit_convrot ? "dit-convrot.safetensors" : "dit.safetensors"))
+            .string();
+    if (!opts.dit_convrot && !std::filesystem::exists(dit_path))
+      dit_path = (dir / "dit.gguf").string();
+    std::string llm_path = (dir / "llm.gguf").string();
+    std::string llm_vision_path =
+        (opts.type == ServerOptions::ModelType::kQwenImage21 ||
+         opts.type == ServerOptions::ModelType::kKrea2Turbo)
+            ? (dir / "llm_vision.gguf").string()
+            : "";
+    std::string vae_path = (dir / "vae.safetensors").string();
+    for (const auto &p : {dit_path, llm_path, vae_path}) {
+      if (!std::filesystem::exists(p)) showHelpAndExit("File not found: " + p);
+    }
+    if (!llm_vision_path.empty() && !std::filesystem::exists(llm_vision_path))
+      showHelpAndExit("File not found: " + llm_vision_path);
+    if (opts.lib_dir.empty()) showHelpAndExit("Missing --lib_dir for DiT");
+    const std::string engine_path =
+        (std::filesystem::path(opts.lib_dir) / "libdit_engine.so").string();
+    if (!std::filesystem::exists(engine_path))
+      showHelpAndExit("DiT engine not installed: " + engine_path);
+    const dit_model_kind kind =
+        opts.type == ServerOptions::ModelType::kZImage
+            ? DIT_MODEL_Z_IMAGE
+            : opts.type == ServerOptions::ModelType::kFlux2Klein
+                  ? DIT_MODEL_FLUX2_KLEIN
+                  : opts.type == ServerOptions::ModelType::kKrea2Turbo
+                        ? DIT_MODEL_KREA_2_TURBO
+                        : DIT_MODEL_QWEN_IMAGE_2_1;
+    return std::make_unique<PipelineDit>(
+        text_encoder, opts.model_dir, engine_path, dit_path, llm_path,
+        llm_vision_path, vae_path, kind, opts.dit_backend,
+        opts.dit_convrot ? "te=disk" : opts.dit_params_backend,
+        opts.dit_threads, opts.dit_vae_tile_size, !opts.no_img2img);
+  }
 
   // Anima: Qwen "CLIP" (clip.bin, QNN) + split DiT (unet_part1/2.bin) + 16-ch
   // VAE. The Qwen text encoder uses RoPE internally, so there is no
@@ -374,6 +477,10 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
       return std::make_unique<PipelineSd15Npu>(
           text_encoder, opts.model_dir, clip_path, unet_path, vae_decoder_path,
           vae_encoder_path, opts.patch_path, opts.use_v_pred);
+    case ServerOptions::ModelType::kSdxlMnn:
+      return std::make_unique<PipelineSdxlMnn>(
+          text_encoder, opts.model_dir, clip_path, clip2_path, unet_path,
+          vae_decoder_path, vae_encoder_path, opts.use_v_pred, opts.lowram);
     case ServerOptions::ModelType::kSdxl:
     default:
       return std::make_unique<PipelineSdxl>(
@@ -386,20 +493,21 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
 static std::string encodeResultImage(const GenerationResult &result,
                                      const std::string &format) {
   if (format == "jpeg") {
-    auto jpeg = encodeJPEG(result.image_data, result.width, result.height, 95);
+    auto jpeg = encodeJPEG(result.image_data, result.width, result.height, 95,
+                           result.channels);
     return base64_encode(std::string(jpeg.begin(), jpeg.end()));
   }
   if (format == "png") {
-    auto png = encodePNG(result.image_data, result.width, result.height);
+    auto png = encodePNG(result.image_data, result.width, result.height,
+                         result.channels);
     return base64_encode(std::string(png.begin(), png.end()));
   }
   return base64_encode(
       std::string(result.image_data.begin(), result.image_data.end()));
 }
 
-// Serializes generations: the pipelines share MNN sessions and the global IO
-// dimensions, so two requests must never run generate() concurrently (e.g. a
-// new request arriving while an aborted one is still winding down).
+// Serializes accelerator work. Besides sharing pipeline state, DiT generation
+// and QNN upscaling must not compete for HTP memory in the same process.
 static std::mutex g_generation_mutex;
 
 static GenerationResult runGenerationLocked(Pipeline *pipeline,
@@ -416,7 +524,8 @@ static void registerGenerateEndpoint(httplib::Server &svr, Pipeline *pipeline) {
       auto json = nlohmann::json::parse(request.body);
       auto req = std::make_shared<GenerationRequest>(parseGenerationRequest(
           json, pipeline->isSdxl(), pipeline->isAnima(),
-          pipeline->supportsImg2Img(), pipeline->supportsUltrafix()));
+          pipeline->supportsImg2Img(), pipeline->supportsReferenceEditing(),
+          pipeline->supportsUltrafix()));
 
       std::cout << "Req Rcvd: P:" << req->prompt
                 << " NP:" << req->negative_prompt << " S:" << req->steps
@@ -610,6 +719,7 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
 static void registerUpscaleEndpoint(httplib::Server &svr) {
   svr.Post("/upscale", [](const httplib::Request &req, httplib::Response &res) {
     std::unique_ptr<QnnModel> tempUpscalerApp = nullptr;
+    std::unique_lock<std::mutex> inference_lock;
 
     try {
       if (!req.has_header("X-Image-Width")) {
@@ -645,6 +755,16 @@ static void registerUpscaleEndpoint(httplib::Server &svr) {
                original_width, original_height, upscaler_path.c_str(),
                is_mnn_model ? "MNN" : "QNN",
                is_mnn_model && use_opencl ? " (OpenCL)" : "");
+
+      if (!is_mnn_model && !qnn_runtime::isInitialized()) {
+        throw std::runtime_error(
+            "QNN runtime is not initialized for upscaling");
+      }
+
+      // Keep QNN upscaling and generation mutually exclusive. The upscaler is
+      // released at the end of this request, so it does not stay resident when
+      // the user returns to generation.
+      inference_lock = std::unique_lock<std::mutex>(g_generation_mutex);
 
       std::vector<uint8_t> image_data(req.body.begin(), req.body.end());
 
@@ -773,12 +893,15 @@ static void registerTokenizeEndpoint(httplib::Server &svr,
       std::string text = json.value("prompt", std::string());
       // Anima counts with the T5 tokenizer against the context length (512),
       // far longer than CLIP's 77.
-      const int max_len = text_encoder->isAnima() ? anima_text_seq_len : 77;
+      const int chunks = text_encoder->max_chunks_ == 0
+          ? text_encoder->contextLength(text) / 77 : text_encoder->max_chunks_;
+      const int max_len = text_encoder->isAnima() ? anima_text_seq_len
+          : chunks * 75 + 2;
 
       TokenizeInfo info = text_encoder->tokenizeInfo(text, max_len);
 
       nlohmann::json resp = {{"count", info.count},
-                             {"max_length", max_len},
+                             {"max_length", text_encoder->max_chunks_ == 0 ? 0 : max_len},
                              {"overflow_offset", info.overflow_offset}};
       res.status = 200;
       res.set_content(resp.dump(), "application/json");
@@ -815,7 +938,19 @@ int main(int argc, char **argv) {
     if (!opts.lib_dir.empty() && !qnn_runtime::init(opts.lib_dir))
       showHelpAndExit("Failed get QNN system func ptrs.");
   } else {
-    text_encoder = std::make_unique<TextEncoder>(opts.isSdxl(), opts.isAnima());
+    const std::filesystem::path model_dir(opts.model_dir);
+    const bool fixed_chunks = opts.isSdxl() && !opts.isMnn() &&
+        std::ifstream(model_dir / "qnn_context.txt").peek() != std::ifstream::traits_type::eof();
+    // The DiT models use the Qwen3 tokenizer with no 77-token chunking, so
+    // /tokenize should count the prompt whole like the MNN formats do.
+    int max_chunks = (opts.isMnn() || opts.isDit()) ? 0 : 1;
+    if (opts.isSdxl()) {
+      if (opts.isMnn()) max_chunks = 0;
+      else if (fixed_chunks) max_chunks = 3;
+      else if (std::filesystem::exists(model_dir / "154.patch"))
+        max_chunks = std::filesystem::exists(model_dir / "231.patch") ? 3 : 2;
+    }
+    text_encoder = std::make_unique<TextEncoder>(opts.isSdxl(), opts.isAnima(), max_chunks, fixed_chunks);
     try {
       const std::filesystem::path mdir(opts.model_dir);
       text_encoder->loadTokenizer((mdir / "tokenizer.json").string());
@@ -828,13 +963,18 @@ int main(int argc, char **argv) {
     }
 
     pipeline = createPipeline(opts, *text_encoder);
-    text_encoder->loadEmbeddingTables(opts.model_dir);
+    // The embedding tables and textual inversions belong to the CLIP encoders
+    // the core runs itself; a DiT package ships neither, and its text encoder
+    // lives inside the engine.
+    if (!opts.isDit()) text_encoder->loadEmbeddingTables(opts.model_dir);
 
     // Textual-inversion embeddings live two levels above the model dir.
     std::filesystem::path embeddingsPath =
         std::filesystem::path(opts.model_dir).parent_path().parent_path() /
         "embeddings";
-    if (std::filesystem::exists(embeddingsPath)) {
+    if (opts.isDit()) {
+      // no-op: see above
+    } else if (std::filesystem::exists(embeddingsPath)) {
       try {
         text_encoder->loadTextualInversions(embeddingsPath.string());
         QNN_INFO("Loaded %zu embeddings (SDXL=%d) from %s",
@@ -870,9 +1010,11 @@ int main(int argc, char **argv) {
                                  opts.nsfw_threshold);
     }
 
-    if (!opts.isMnn()) {
-      if (opts.lib_dir.empty()) showHelpAndExit("Missing --lib_dir for QNN");
-      if (!qnn_runtime::init(opts.lib_dir))
+    if (!opts.isMnn() && (!opts.isDit() || !opts.qnn_lib_dir.empty())) {
+      const std::string &qnn_lib_dir =
+          opts.qnn_lib_dir.empty() ? opts.lib_dir : opts.qnn_lib_dir;
+      if (qnn_lib_dir.empty()) showHelpAndExit("Missing QNN library directory");
+      if (!qnn_runtime::init(qnn_lib_dir))
         showHelpAndExit("Failed get QNN system func ptrs.");
     }
 
