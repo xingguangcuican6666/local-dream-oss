@@ -1,55 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Local Dream</string>
+    <string name="app_name">Local Dream OSS</string>
 
     <!-- Models -->
     <string name="anythingv5_description">Anime Image Generation</string>
-    <string name="cyberrealistic_description">Realistic Image Generation</string>
-    <string name="illustriousv16_description">WAI Illustrious SDXL v16</string>
-    <string name="dmd2_description">Merged with DMD2 LoRA</string>
-    <string name="capture_logs">Capture logs</string>
-    <string name="capture_logs_hint">Collect app logs while a model is running, then show them after you exit</string>
-    <string name="listen_on_all_addresses">Allow LAN access</string>
-    <string name="listen_on_all_addresses_hint">Let other devices on the same network reach the backend (port 8081). Off = local only.</string>
-    <string name="openai_compat_api">OpenAI-compatible API</string>
-    <string name="openai_compat_api_hint">Expose `/v1/images/generations` and `/v1/images/edits` alongside the existing backend API.</string>
-    <string name="openai_api_key">OpenAI API key</string>
-    <string name="openai_api_key_hint">Optional. Leave blank for anonymous access, or set a key to require `Authorization: Bearer &lt;key&gt;` on the OpenAI-compatible routes.</string>
-    <string name="tag_autocomplete">Tag autocomplete</string>
-    <string name="tag_autocomplete_hint">Suggest and correct tags while you type prompts</string>
-    <string name="tag_alias_label">Alias</string>
-    <string name="tag_correction_label">Correction</string>
-    <string name="tag_embedding_label">Embedding</string>
-    <string name="tag_main_dictionary">Tag dictionary</string>
-    <string name="tag_main_dictionary_hint">Not imported. Suggestions are disabled until you import a CSV (e.g. danbooru.csv).</string>
-    <string name="tag_translation_dictionary">Translation dictionary (optional)</string>
-    <string name="tag_translation_dictionary_hint">Not imported. Import a 2- or 3-column CSV to search by your own language.</string>
-    <plurals name="tag_imported_status">
-        <item quantity="one">%1$s · %2$d entry</item>
-        <item quantity="other">%1$s · %2$d entries</item>
-    </plurals>
-    <string name="tag_import">Import CSV</string>
-    <string name="tag_reimport">Replace</string>
-    <string name="tag_clear">Clear</string>
-    <plurals name="tag_import_success">
-        <item quantity="one">Imported %1$d entry</item>
-        <item quantity="other">Imported %1$d entries</item>
-    </plurals>
-    <string name="tag_import_failed">Import failed</string>
-    <string name="sdxl_lowram">SDXL low RAM mode</string>
-    <string name="sdxl_lowram_hint">For SDXL only: load each model on demand and free it after use. Required on devices with less than 16GB RAM. Disables in-progress preview.</string>
-    <string name="anima_lowram">Anima low RAM mode</string>
-    <string name="anima_lowram_hint">For Anima only: load each model on demand and free it after use. Required on devices with less than 16GB RAM. Disables in-progress preview.</string>
-    <string name="anima_seq_dit">Anima DiT sequential loading</string>
-    <string name="anima_seq_dit_hint">Only with Anima low RAM mode: never keep both DiT halves in memory at the same time. Enable this if you have 12GB RAM but Anima low RAM mode still cannot run. Slower per step.</string>
-    <string name="captured_logs_title">Captured logs</string>
-    <string name="log_saved">Saved to %1$s</string>
-    <string name="log_save_failed">Failed to save log</string>
-    <string name="no_logs_captured">No logs were captured</string>
     <string name="chilloutmix_description">ChilloutMix Series</string>
     <string name="qteamix_description">Chibi Style Anime</string>
     <string name="cuteyukimix_description">Cute Style Anime</string>
     <string name="absolutereality_description">Realistic Image Generation</string>
+    <string name="sd21_description">General Image Generation</string>
+    <string name="ponyv55_description">Pony Diffusion Series</string>
+
     <!-- Models -->
     <string name="backend_notify">Model Backend Service Running</string>
     <string name="backend_notify_title">SD Model Backend</string>
@@ -57,23 +18,9 @@
 
     <!-- Common -->
     <string name="settings">Settings</string>
-    <string name="appearance">Appearance</string>
-    <string name="theme_preset">Color theme</string>
-    <string name="theme_preset_hint">Used when dynamic color is off</string>
-    <string name="dynamic_color">Dynamic color</string>
-    <string name="dynamic_color_hint">Match colors to your wallpaper (Android 12+)</string>
-    <string name="dark_mode">Dark mode</string>
-    <string name="dark_mode_system">System</string>
-    <string name="dark_mode_light">Light</string>
-    <string name="dark_mode_dark">Dark</string>
-    <string name="theme_tangerine">Tangerine</string>
-    <string name="theme_forest">Forest</string>
-    <string name="theme_ocean">Ocean</string>
-    <string name="theme_amber">Amber</string>
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
-    <string name="clear">Clear</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="delete">Delete</string>
@@ -81,24 +28,27 @@
     <string name="delete_confirm">Delete selected %s models? This action cannot be undone.</string>
     <string name="got_it">Got It!</string>
     <string name="yes">Yes</string>
+    <string name="no">No</string>
     <string name="about_app">Note</string>
-    <string name="must_read">This APP supports running stable diffusion image generation on CPU/GPU and some Qualcomm NPUs.\n\nSD1.5 models are supported on Snapdragon NPUs with Hexagon V68 architecture or newer.\n\nSDXL models are supported on Snapdragon 8 Gen 3 and newer devices.\n\nIf your chip is outside the above scope, you can only run on CPU/GPU.\n\nThis project is open source at https://github.com/xororz/local-dream where you can view the source code or submit issues\n\nDocumentation: https://ld.chino.icu</string>
-    <string name="help">Help</string>
-    <string name="more_options">More</string>
+    <string name="must_read">This APP supports running stable diffusion image generation on CPU/GPU and some Qualcomm NPUs.\n\nIf your chip is not one of the following, you can only run it on CPU/GPU. Supported NPU list:\n\n- Snapdragon 8 Gen 1\n- Snapdragon 8 Gen 2\n- Snapdragon 8 Gen 3\n- Snapdragon 8 Elite\n- Snapdragon 8 Elite Gen 5\n\nFor NPU with Hexagon V68 architecture or newer, experimental support is provided, but NPU execution is not guaranteed.\n\nThis OSS edition is reworked from the upstream repository: https://github.com/xororz/local-dream\n\nThis OSS repository link: https://github.com/xingguangcuican6666/local-dream-oss</string>
+    <string name="help">help</string>
 
     <!-- Model List Screen -->
     <string name="available_models">Available Models</string>
-    <plurals name="selected_items">
-        <item quantity="one">%d Selected</item>
-        <item quantity="other">%d Selected</item>
-    </plurals>
+    <string name="selected_items">%d Selected</string>
+    <string name="download_settings">Download Settings</string>
     <string name="download">Download</string>
     <string name="download_from">Download From</string>
     <string name="download_settings_hint">Download from huggingface or other mirror url</string>
     <string name="source_huggingface">Hugging Face</string>
     <string name="source_hf_mirror">hf-mirror</string>
     <string name="source_custom">Custom</string>
+    <string name="model_size">Total Size: ~%s</string>
     <string name="downloaded">Downloaded</string>
+    <string name="partially_downloaded">Partially Downloaded</string>
+    <string name="continue_download">Continue Download</string>
+    <string name="continue_download_hint">Model "%1$s" is partially downloaded. Continue downloading the remaining files?</string>
+    <string name="downloading_file">Downloading file %1$d/%2$d: %3$s</string>
     <string name="delete_success">Deleted</string>
     <string name="delete_failed">Error in deletion</string>
     <string name="cannot_download">Cannot Download</string>
@@ -111,14 +61,15 @@
     <string name="npu_models">NPU Models</string>
     <string name="no_cpu_models">No Models</string>
     <string name="no_npu_models">No Models</string>
-    <string name="img2img_hint">Use img2img feature. Turn off if you don\'t need or encounter any problems. Turning it off also disables SDXL aspect ratio and UltraFix.</string>
+    <string name="img2img_hint">Use img2img feature. Turn off if you don\'t need or encounter any problems.</string>
     <string name="show_process">Show Generation Process</string>
     <string name="show_process_hint">Only works for NPU models. Show intermediate generation steps. This will slow down generation speed. Enable only when curious about the process.</string>
     <string name="preview_stride">Preview Stride</string>
-    <plurals name="preview_stride_hint">
-        <item quantity="one">Update preview every %d step (1–10).</item>
-        <item quantity="other">Update preview every %d steps (1–10).</item>
-    </plurals>
+    <string name="preview_stride_hint">Update preview every %d steps (1-10).</string>
+    <string name="download_patch">Download High Resolution Patch</string>
+    <string name="download_patch_hint">Download %1$dx%1$d high resolution patch for %2$s? This will enable %1$dpx generation.</string>
+    <string name="highres_patch">HighRes Patch</string>
+
     <!-- Crop Screen -->
     <string name="crop_image">Crop Image</string>
     <string name="crop_hint">Drag to adjust the crop area</string>
@@ -126,8 +77,10 @@
     <!-- Inpaint Screen -->
     <string name="set_inpaint_area">Set Inpaint Area</string>
     <string name="inpaint_hint">Paint over the areas you want to inpaint</string>
+    <string name="brush_size">Brush Size</string>
     <string name="undo">Undo</string>
     <string name="redo">Redo</string>
+    <string name="clear">Clear</string>
     <string name="brush_color">Brush Color</string>
 
     <!-- Run Screen -->
@@ -138,6 +91,7 @@
     <string name="negative_prompt">Negative Prompt</string>
     <string name="generate_image">Generate</string>
     <string name="generating">Generating image</string>
+    <string name="generation_progress">%d%%</string>
     <string name="no_results">No results yet</string>
     <string name="no_results_hint">Create an image first~</string>
     <string name="go_to_generate">Create</string>
@@ -146,41 +100,21 @@
     <string name="history_tab">History</string>
     <string name="no_history">No generation history</string>
     <string name="no_history_hint">History will be saved after generation</string>
-    <plurals name="selected_items_count">
-        <item quantity="one">Selected %d item</item>
-        <item quantity="other">Selected %d items</item>
-    </plurals>
+    <string name="recent_100_items">Only showing recent 100 items</string>
+    <string name="selected_items_count">Selected %d items</string>
     <string name="generation_params_title">Generation Parameters</string>
+    <string name="use_same_seed_title">Use same seed?</string>
+    <string name="use_same_seed_message">Use the same seed value (%s) to reproduce the image?\n\nSelect \"Yes\" to use the same seed, select \"No\" to only reuse parameters.</string>
     <string name="delete_image">Delete Image</string>
     <string name="delete_image_confirm">Are you sure you want to delete this image? This action cannot be undone.</string>
     <string name="deleted">Deleted</string>
     <string name="delete_failed_message">Delete failed</string>
     <string name="batch_delete">Batch Delete</string>
-    <plurals name="batch_delete_confirm">
-        <item quantity="one">Are you sure you want to delete %d selected image? This action cannot be undone.</item>
-        <item quantity="other">Are you sure you want to delete %d selected images? This action cannot be undone.</item>
-    </plurals>
-    <string name="batch_save">Batch Save</string>
-    <plurals name="batch_save_confirm">
-        <item quantity="one">Save %d selected image to gallery?</item>
-        <item quantity="other">Save %d selected images to gallery?</item>
-    </plurals>
-    <string name="batch_saving_progress">Saving %1$d / %2$d</string>
-    <plurals name="saved_count">
-        <item quantity="one">Saved %d image</item>
-        <item quantity="other">Saved %d images</item>
-    </plurals>
-    <string name="saved_count_with_failed" tools:ignore="PluralsCandidate">Saved %1$d images, %2$d failed</string>
-    <plurals name="deleted_count">
-        <item quantity="one">Deleted %d item</item>
-        <item quantity="other">Deleted %d items</item>
-    </plurals>
-    <string name="deleted_count_with_failed" tools:ignore="PluralsCandidate">Successfully deleted %1$d items, failed %2$d items</string>
+    <string name="batch_delete_confirm">Are you sure you want to delete %d selected images? This action cannot be undone.</string>
+    <string name="deleted_count">Deleted %d items</string>
+    <string name="deleted_count_with_failed">Successfully deleted %1$d items, failed %2$d items</string>
     <string name="confirm_exit">Confirm to Exit</string>
     <string name="confirm_exit_hint">Generation in progress, Are you sure to Exit?</string>
-    <string name="interrupt_generation">Interrupt Generation</string>
-    <string name="interrupt_generation_hint">Generation in progress. Interrupt it?</string>
-    <string name="generation_interrupted">Generation interrupted</string>
     <string name="reset">Reset</string>
     <string name="reset_hint">Reset all parameters? This action cannot be undone. </string>
     <string name="media_permission_hint">Media permission is needed for img2img generation</string>
@@ -189,54 +123,28 @@
     <!-- Parameter Settings -->
     <string name="generation_params">Generation Params</string>
     <string name="steps">Steps: %d</string>
+    <string name="cfg_scale">CFG Scale: %.1f</string>
     <string name="image_size">Image Size: %1$dx%2$d</string>
     <string name="random_seed">Random Seed (Optional)</string>
     <string name="use_last_seed">Use Last Seed (%s)</string>
     <string name="batch_count">Batch Count: %d</string>
     <string name="reproduce">Reproduce</string>
-    <string name="reproduce_params_title">Reproduce Parameters</string>
-    <string name="reproduce_params_hint">Pick the fields to apply to the prompt page.</string>
-    <string name="select_all">Select all</string>
-    <string name="deselect_all">Deselect all</string>
-    <string name="result_params">steps: %1$s / CFG: %2$.1f / seed: %3$s</string>
-    <string name="result_params_2">size: %1$sx%2$s / time: %3$s / %4$s</string>
+    <string name="result_params">steps: %s / CFG: %.1f / seed: %s"</string>
+    <string name="result_params_2">size: %sx%s / time: %s / %s"</string>
     <string name="params_detail">Details</string>
     <string name="basic_params">Basic</string>
-    <string name="basic_model">Model: %s</string>
     <string name="basic_step">Steps: %d</string>
-    <string name="basic_size">Size: %1$dx%2$d</string>
+    <string name="basic_size">Size: %dx%d</string>
     <string name="basic_seed">Seed: %s</string>
     <string name="basic_runtime">Runtime: %s</string>
-    <string name="basic_mode">Mode: %s</string>
-    <string name="basic_denoise">Denoise strength: %.2f</string>
     <string name="basic_time">Time: %s</string>
     <string name="opencl_warning">GPU runtime warning: The first run at each resolution will be slow as it generates cache files. Subsequent runs will be much faster.</string>
 
-    <!-- Parameter Share -->
-    <string name="share">Share</string>
-    <string name="share_params_title">Share Parameters</string>
-    <string name="share_params_hint">Pick the fields to copy. The result is written to the clipboard so you can paste it anywhere.</string>
-    <string name="share_use_base64">Base64 encoding</string>
-    <string name="share_use_base64_hint">Encode the payload with Base64.</string>
-    <string name="share_copy_to_clipboard">Copy</string>
-    <string name="share_copied">Parameters copied to clipboard</string>
-    <string name="share_field_steps">Steps</string>
-    <string name="share_field_cfg">CFG</string>
-    <string name="share_field_seed">Seed</string>
-    <string name="share_field_denoise">Denoise strength</string>
-    <string name="share_field_mode">Mode</string>
-    <string name="import_params_title">Apply Shared Parameters</string>
-    <string name="import_params_hint">Shared parameters were found on the clipboard. Choose which fields to apply.</string>
-    <string name="import_clear_clipboard">Clear clipboard after closing</string>
-    <string name="import_clear_clipboard_hint">Remove the shared payload from the clipboard after closing this dialog, whether you apply or cancel.</string>
-    <string name="import_apply">Apply</string>
-    <string name="import_applied">Parameters applied</string>
-    <string name="import_from_clipboard">Import from clipboard</string>
-    <string name="import_no_params">No shared parameters found on the clipboard</string>
-
     <!-- Error Messages -->
+    <string name="error_device_not_supported">Your device is not supported yet, please use CPU version</string>
     <string name="error_download_failed">Download failed: %s</string>
     <string name="error_request_failed">Request failed: %s</string>
+    <string name="error_generation_failed">Generation failed: %s</string>
     <string name="unknown_error">unknown error</string>
 
     <!-- Info Messages -->
@@ -245,6 +153,7 @@
 
     <!-- File Manager -->
     <string name="file_manager">File Manager</string>
+    <string name="file_manager_desc">Manage model files</string>
     <string name="delete_file">Delete File</string>
     <string name="delete_file_confirm">Are you sure you want to delete the file \"%s\"?</string>
     <string name="file_deleted">File deleted successfully</string>
@@ -252,41 +161,28 @@
     <string name="loading_files">Loading files…</string>
     <string name="back_to_folders">Back to Folders</string>
     <string name="model_folder">Model: %s</string>
-    <plurals name="file_count">
-        <item quantity="one">%d file</item>
-        <item quantity="other">%d files</item>
-    </plurals>
-    <string name="clear_cache">Clear Cache</string>
-    <string name="clear_cache_with_size">Clear Cache (%s)</string>
-    <string name="clear_cache_confirm">Clear the cache directory for this model? Cached prompt embeddings and OpenCL kernels will be regenerated on next use.</string>
-    <string name="cache_cleared">Cache cleared</string>
+    <string name="file_count">%d files</string>
 
     <!-- Settings -->
+    <string name="general_settings">General Settings</string>
     <string name="download_source">Download Source</string>
     <string name="feature_settings">Feature Settings</string>
+    <string name="file_management">File Management</string>
 
     <!-- Custom Model -->
     <string name="add_custom_model">Add Custom Model</string>
     <string name="add_custom_npu_model">Add Custom NPU Model</string>
     <string name="custom_model">Custom Model</string>
+    <string name="custom_npu_model">Custom NPU Model</string>
     <string name="custom_model_name">Model Name</string>
     <string name="custom_model_name_hint">Enter model name</string>
-    <string name="custom_model_id_reserved">This name conflicts with a built-in model. Please choose a different one.</string>
-    <string name="pin_to_top">Pin to top</string>
-    <string name="unpin_from_top">Unpin</string>
-    <string name="rename">Rename</string>
-    <string name="rename_model">Rename model</string>
-    <string name="rename_model_label">New name</string>
-    <string name="rename_name_exists">A model with this name already exists.</string>
-    <string name="rename_success">Renamed</string>
-    <string name="rename_failed">Rename failed</string>
     <string name="select_model_file">Select Model File</string>
     <string name="select_zip_file">Select ZIP File</string>
     <string name="zip_file_selected">ZIP File Selected</string>
     <string name="file_selected">File Selected</string>
     <string name="add_model">Add Model</string>
     <string name="custom_model_hint">Only supports SD1.5 architecture safetensors model files</string>
-    <string name="custom_npu_model_hint">Select a ZIP file containing NPU model files. Only available on Qualcomm devices. You can find some models at https://huggingface.co/xororz/sd-qnn and https://huggingface.co/xororz/sdxl-qnn or elsewhere on Hugging Face.</string>
+    <string name="custom_npu_model_hint">Select a ZIP file containing NPU model files. Only available on Qualcomm devices.</string>
     <string name="converting">Converting…</string>
     <string name="model_conversion_success">Model conversion successful!</string>
     <string name="model_conversion_failed">Conversion failed: %s</string>
@@ -298,6 +194,7 @@
     <string name="copying_model_file">Copying model file…</string>
     <string name="copying_base_files">Copying base files…</string>
     <string name="converting_model">Converting model…</string>
+    <string name="clip_skip">CLIP Skip</string>
     <string name="clip_skip_hint">Set CLIP skip layers (1 or 2)</string>
     <string name="lora_files_optional">LoRA Files (Optional)</string>
     <string name="add_lora_file">Add LoRA File</string>
@@ -306,6 +203,7 @@
     <string name="lora_weight">Weight:</string>
 
     <!-- Embedding Manager -->
+    <string name="embedding_management">Embedding Management</string>
     <string name="embedding_manager">Embedding Manager</string>
     <string name="no_embeddings">No embedding files found</string>
     <string name="import_embedding">Import Embedding</string>
@@ -314,27 +212,14 @@
     <string name="embedding_deleted">Embedding deleted successfully</string>
     <string name="embedding_imported">Embedding imported successfully</string>
     <string name="embedding_import_failed">Embedding import failed: %s</string>
+    <string name="select_embedding_file">Select Embedding File</string>
+    <string name="embedding_file_hint">Select a safetensors embedding file</string>
     <string name="only_safetensors_supported">Only .safetensors files are supported</string>
 
     <!-- Upscaler -->
     <string name="select_upscaler_model">Select Upscaler Model</string>
-    <string name="upscale_scale_label">Scale</string>
-    <string name="upscale_factor">%d×</string>
-    <string name="upscale_scale_hint">The model always upscales at 4×; 2× and 3× simply resize that result for other uses.</string>
     <string name="upscaling_image">Upscaling image…</string>
     <string name="upscale_failed">Upscale failed: %s</string>
-
-    <!-- UltraFix -->
-    <string name="ultrafix">UltraFix</string>
-    <string name="ultrafix_confirm_hint">UltraFix refines this image with tiled img2img. A denoise steps / steps ratio of 0.5 or lower is recommended. It works best on anime models, so use it only on those, and only on your favorite images. Processing takes a long time; avoid running it while the device is hot.</string>
-    <string name="ultrafix_seed_random">Random</string>
-    <string name="ultrafix_denoise_steps_label">Denoise steps: %d</string>
-    <string name="ultrafix_source_info">Image: %1$dx%2$d  ·  Tile: %3$dpx</string>
-    <string name="ultrafix_restore_defaults">Restore Defaults</string>
-    <string name="ultrafix_other_params_hint">Prompt, CFG, scheduler and seed are taken from the prompt page — edit them there.</string>
-    <string name="ultrafix_preparing">Preparing UltraFix…</string>
-    <string name="ultrafix_failed">UltraFix failed: %s</string>
-    <string name="ultrafix_quality_denoise_desc">Denoise with the following prompt: %s. Turn off to use your prompt-page prompt instead.</string>
     <string name="download_model_first">Please download the model first</string>
     <string name="upscaler_anime">Anime</string>
     <string name="upscaler_anime_desc">Optimized for anime and cartoon images</string>
@@ -362,15 +247,229 @@
     <string name="switch_resolution">Switch Resolution</string>
     <string name="switch_resolution_hint">Switching resolution will restart the backend service and interrupt current generation. Continue?</string>
     <string name="resolution">Resolution</string>
+    <string name="scheduler">Scheduler</string>
+    <string name="extracting">Extracting…</string>
+
+    <!-- OpenAI-compatible API Models -->
+    <string name="api_models">API Models</string>
+    <string name="add_api_model">Add API Model</string>
+    <string name="api_model_name">Model Name</string>
+    <string name="api_model_name_hint">Display name (e.g. My DALL-E)</string>
+    <string name="api_model_id">Model ID</string>
+    <string name="api_model_id_hint">Model identifier (e.g. dall-e-3)</string>
+    <string name="api_endpoint">API Endpoint</string>
+    <string name="api_endpoint_hint">Base URL (e.g. https://api.openai.com)</string>
+    <string name="api_key">API Key</string>
+    <string name="api_key_hint">Your API key (stored locally)</string>
+    <string name="api_model_size">Image Size</string>
+    <string name="fetch_models">Fetch Models</string>
+    <string name="fetch_models_hint">Fetch available model IDs from the endpoint</string>
+    <string name="no_api_models">No API models configured</string>
+    <string name="no_api_models_hint">Tap + to add an OpenAI-compatible API model</string>
+    <string name="delete_api_model">Delete API Model</string>
+    <string name="delete_api_model_confirm">Remove API model "%s"? This does not delete any remote data.</string>
+    <string name="openai_generating_notify">Generating via API…</string>
+    <string name="openai_run_title">API Image Generation</string>
+    <string name="api_model_size_label">Size: %s</string>
+    <string name="api_generate">Generate</string>
+    <string name="api_generating">Generating…</string>
+    <string name="api_model_description">OpenAI-compatible API</string>
+    <string name="n_images">Images: %d</string>
+    <string name="api_model_required_fields">Name, Model ID, endpoint and API key are required</string>
+    <string name="fetching_models">Fetching models…</string>
+    <string name="select_model_id">Select or enter model ID</string>
+    <string name="api_model_added">API model added successfully</string>
+    <string name="prompt_empty_hint">Please enter a prompt</string>
+    <string name="installed_local_models">Installed Local Models</string>
+    <string name="quick_setup">Quick Setup</string>
+    <string name="local_api_port">Local API Port</string>
+    <string name="local_api_port_hint">Port (default: 8081)</string>
+    <string name="local_api_port_required">Please enter a valid port (1-65535)</string>
+    <string name="local_api_settings">Local API Settings</string>
+    <string name="local_api_settings_hint">Configure a unified local OpenAI-compatible API for quick setup.</string>
+    <string name="enable_local_api_model">Enable Local API quick setup</string>
+    <string name="enable_local_api_model_hint">When disabled, quick setup from installed models is blocked.</string>
+    <string name="local_api_disabled_hint">Local API quick setup is disabled. Please enable it in Settings.</string>
+    <string name="local_api_quick_setup_done">Local API configured and backend restarted.</string>
+    <string name="theme_settings">Theme Settings</string>
+    <string name="theme_settings_hint">Choose dynamic Monet color or customize your own palette.</string>
+    <string name="theme_dynamic_color">Use Monet dynamic color</string>
+    <string name="theme_dynamic_color_hint">Android 12+ extracts colors from wallpaper automatically.</string>
+    <string name="theme_app_mode">App appearance</string>
+    <string name="theme_mode_system">Follow system</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_custom_palette">Custom palette</string>
+    <string name="theme_color_input_hint">Enter 6 or 8 digit HEX color (e.g. FF6650A4 or 6650A4).</string>
+    <string name="theme_accent_color">Accent color (HEX)</string>
+    <string name="theme_background_color">Background color (HEX)</string>
+<string name="anima_lowram">Anima low RAM mode</string>
+<string name="anima_lowram_hint">For Anima only: load each model on demand and free it after use. Required on devices with less than 16GB RAM. Disables in-progress preview.</string>
+<string name="anima_seq_dit">Anima DiT sequential loading</string>
+<string name="anima_seq_dit_hint">Only with Anima low RAM mode: never keep both DiT halves in memory at the same time. Enable this if you have 12GB RAM but Anima low RAM mode still cannot run. Slower per step.</string>
+<string name="appearance">Appearance</string>
+<string name="backup_restore">Backup &amp; Restore</string>
+<string name="cache_cleared">Cache cleared</string>
+<string name="cannot_open_file">Cannot open the selected file</string>
+<string name="capture_logs">Capture logs</string>
+<string name="capture_logs_hint">Collect app logs while a model is running, then show them after you exit</string>
+<string name="captured_logs_title">Captured logs</string>
+<string name="clean_temp_confirm">Free up %s of temporary files (interrupted downloads and scratch buffers)?</string>
+<string name="clean_temp_done">Freed %s</string>
+<string name="clean_temp_files">Clean Temp Files</string>
+<string name="clean_temp_none">No temporary files to clean</string>
+<string name="clear_cache">Clear Cache</string>
+<string name="clear_cache_confirm">Clear the cache directory for this model? Cached prompt embeddings and OpenCL kernels will be regenerated on next use.</string>
+<string name="clear_cache_with_size">Clear Cache (%s)</string>
+<string name="conversion_need_sd15">Please use an SD1.5 safetensors model</string>
+<string name="converting_with_line">Converting: %s</string>
+<string name="custom_model_id_reserved">This name conflicts with a built-in model. Please choose a different one.</string>
+<string name="dark_mode">Dark mode</string>
+<string name="dark_mode_dark">Dark</string>
+<string name="dark_mode_light">Light</string>
+<string name="dark_mode_system">System</string>
+<string name="delete_keep_history">Keep generation history</string>
+<string name="delete_keep_history_hint">History stays viewable in the history page after the model is deleted</string>
+<string name="dynamic_color">Dynamic color</string>
+<string name="dynamic_color_hint">Match colors to your wallpaper (Android 12+)</string>
+<string name="listen_on_all_addresses">Allow LAN access</string>
+<string name="listen_on_all_addresses_hint">Let other devices on the same network reach the backend (port 8081). Off = local only.</string>
+<string name="log_save_failed">Failed to save log</string>
+<string name="log_saved">Saved to %1$s</string>
+<string name="more_options">More</string>
+<string name="no_logs_captured">No logs were captured</string>
+<string name="openai_api_key">OpenAI API key</string>
+<string name="openai_api_key_hint">Optional. Leave blank for anonymous access, or set a key to require `Authorization: Bearer &lt;key&gt;` on the OpenAI-compatible routes.</string>
+<string name="openai_compat_api">OpenAI-compatible API</string>
+<string name="openai_compat_api_hint">Expose `/v1/images/generations` and `/v1/images/edits` alongside the existing backend API.</string>
+<string name="pin_to_top">Pin to top</string>
+<string name="remote_banner_connected">Models from %1$s</string>
+<string name="remote_banner_offline">Host unreachable</string>
+<string name="remote_disconnect">Disconnect</string>
+<string name="remote_link">Device link</string>
+<string name="remote_refresh_models_short">Refresh</string>
+<string name="rename">Rename</string>
+<string name="rename_failed">Rename failed</string>
+<string name="rename_model">Rename model</string>
+<string name="rename_model_label">New name</string>
+<string name="rename_name_exists">A model with this name already exists.</string>
+<string name="rename_success">Renamed</string>
+<string name="sdxl_lowram">SDXL low RAM mode</string>
+<string name="sdxl_lowram_hint">For SDXL only: load each model on demand and free it after use. Required on devices with less than 16GB RAM. Disables in-progress preview.</string>
+<string name="tag_autocomplete">Tag autocomplete</string>
+<string name="tag_autocomplete_hint">Suggest and correct tags while you type prompts</string>
+<string name="tag_clear">Clear</string>
+<string name="tag_import">Import CSV</string>
+<string name="tag_import_failed">Import failed</string>
+<string name="tag_main_dictionary">Tag dictionary</string>
+<string name="tag_main_dictionary_hint">Not imported. Suggestions are disabled until you import a CSV (e.g. danbooru.csv).</string>
+<string name="tag_reimport">Replace</string>
+<string name="tag_translation_dictionary">Translation dictionary (optional)</string>
+<string name="tag_translation_dictionary_hint">Not imported. Import a 2- or 3-column CSV to search by your own language.</string>
+<string name="theme_preset">Color theme</string>
+<string name="theme_preset_hint">Used when dynamic color is off</string>
+<string name="unpin_from_top">Unpin</string>
+    <string name="cyberrealistic_description">Realistic Image Generation</string>
+    <string name="illustriousv16_description">WAI Illustrious SDXL v16</string>
+    <string name="dmd2_description">Merged with DMD2 LoRA</string>
+    <string name="tag_alias_label">Alias</string>
+    <string name="tag_correction_label">Correction</string>
+    <string name="tag_embedding_label">Embedding</string>
+    <plurals name="tag_imported_status">
+        <item quantity="one">%1$s · %2$d entry</item>
+        <item quantity="other">%1$s · %2$d entries</item>
+    </plurals>
+    <plurals name="tag_import_success">
+        <item quantity="one">Imported %1$d entry</item>
+        <item quantity="other">Imported %1$d entries</item>
+    </plurals>
+    <string name="theme_tangerine">Tangerine</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_amber">Amber</string>
+    <plurals name="selected_items">
+        <item quantity="one">%d Selected</item>
+        <item quantity="other">%d Selected</item>
+    </plurals>
+    <plurals name="preview_stride_hint">
+        <item quantity="one">Update preview every %d step (1–10).</item>
+        <item quantity="other">Update preview every %d steps (1–10).</item>
+    </plurals>
+    <plurals name="selected_items_count">
+        <item quantity="one">Selected %d item</item>
+        <item quantity="other">Selected %d items</item>
+    </plurals>
+    <plurals name="batch_delete_confirm">
+        <item quantity="one">Are you sure you want to delete %d selected image? This action cannot be undone.</item>
+        <item quantity="other">Are you sure you want to delete %d selected images? This action cannot be undone.</item>
+    </plurals>
+    <string name="batch_save">Batch Save</string>
+    <plurals name="batch_save_confirm">
+        <item quantity="one">Save %d selected image to gallery?</item>
+        <item quantity="other">Save %d selected images to gallery?</item>
+    </plurals>
+    <string name="batch_saving_progress">Saving %1$d / %2$d</string>
+    <plurals name="saved_count">
+        <item quantity="one">Saved %d image</item>
+        <item quantity="other">Saved %d images</item>
+    </plurals>
+    <string name="saved_count_with_failed" tools:ignore="PluralsCandidate">Saved %1$d images, %2$d failed</string>
+    <plurals name="deleted_count">
+        <item quantity="one">Deleted %d item</item>
+        <item quantity="other">Deleted %d items</item>
+    </plurals>
+    <string name="interrupt_generation">Interrupt Generation</string>
+    <string name="interrupt_generation_hint">Generation in progress. Interrupt it?</string>
+    <string name="generation_interrupted">Generation interrupted</string>
+    <string name="reproduce_params_title">Reproduce Parameters</string>
+    <string name="reproduce_params_hint">Pick the fields to apply to the prompt page.</string>
+    <string name="select_all">Select all</string>
+    <string name="deselect_all">Deselect all</string>
+    <string name="basic_model">Model: %s</string>
+    <string name="basic_mode">Mode: %s</string>
+    <string name="basic_denoise">Denoise strength: %.2f</string>
+    <string name="share">Share</string>
+    <string name="share_params_title">Share Parameters</string>
+    <string name="share_params_hint">Pick the fields to copy. The result is written to the clipboard so you can paste it anywhere.</string>
+    <string name="share_use_base64">Base64 encoding</string>
+    <string name="share_use_base64_hint">Encode the payload with Base64.</string>
+    <string name="share_copy_to_clipboard">Copy</string>
+    <string name="share_copied">Parameters copied to clipboard</string>
+    <string name="share_field_steps">Steps</string>
+    <string name="share_field_cfg">CFG</string>
+    <string name="share_field_seed">Seed</string>
+    <string name="share_field_denoise">Denoise strength</string>
+    <string name="share_field_mode">Mode</string>
+    <string name="import_params_title">Apply Shared Parameters</string>
+    <string name="import_params_hint">Shared parameters were found on the clipboard. Choose which fields to apply.</string>
+    <string name="import_clear_clipboard">Clear clipboard after closing</string>
+    <string name="import_clear_clipboard_hint">Remove the shared payload from the clipboard after closing this dialog, whether you apply or cancel.</string>
+    <string name="import_apply">Apply</string>
+    <string name="import_applied">Parameters applied</string>
+    <string name="import_from_clipboard">Import from clipboard</string>
+    <string name="import_no_params">No shared parameters found on the clipboard</string>
+    <plurals name="file_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="upscale_scale_label">Scale</string>
+    <string name="upscale_factor">%d×</string>
+    <string name="upscale_scale_hint">The model always upscales at 4×; 2× and 3× simply resize that result for other uses.</string>
+    <string name="ultrafix">UltraFix</string>
+    <string name="ultrafix_confirm_hint">UltraFix refines this image with tiled img2img. A denoise steps / steps ratio of 0.5 or lower is recommended. It works best on anime models, so use it only on those, and only on your favorite images. Processing takes a long time; avoid running it while the device is hot.</string>
+    <string name="ultrafix_seed_random">Random</string>
+    <string name="ultrafix_denoise_steps_label">Denoise steps: %d</string>
+    <string name="ultrafix_source_info">Image: %1$dx%2$d  ·  Tile: %3$dpx</string>
+    <string name="ultrafix_restore_defaults">Restore Defaults</string>
+    <string name="ultrafix_other_params_hint">Prompt, CFG, scheduler and seed are taken from the prompt page — edit them there.</string>
+    <string name="ultrafix_preparing">Preparing UltraFix…</string>
+    <string name="ultrafix_failed">UltraFix failed: %s</string>
+    <string name="ultrafix_quality_denoise_desc">Denoise with the following prompt: %s. Turn off to use your prompt-page prompt instead.</string>
     <string name="aspect_ratio">Aspect Ratio</string>
     <string name="aspect_ratio_custom">Custom</string>
     <string name="aspect_ratio_custom_title">Custom Aspect Ratio</string>
     <string name="aspect_ratio_custom_hint">Enter two positive integers (e.g. 21 9)</string>
     <string name="aspect_ratio_invalid">Invalid ratio. Must be two positive integers.</string>
-    <string name="scheduler">Scheduler</string>
-    <string name="extracting">Extracting…</string>
-
-    <!-- History migration -->
     <string name="migration_title">Importing history</string>
     <string name="migration_subtitle">First launch needs to import your existing history records. Please keep the app open until this finishes.</string>
     <string name="migration_progress">%1$d / %2$d</string>
@@ -379,9 +478,6 @@
     <string name="migration_retry">Retry</string>
     <string name="migration_skip">Skip</string>
     <string name="migration_skip_warning">Skipping will leave old history records unavailable in the new history view.</string>
-
-    <!-- History backup -->
-    <string name="backup_restore">Backup &amp; Restore</string>
     <string name="backup_hint">Export your generation history (images and parameters) to a zip file, or import a backup to merge it into the current history. Duplicates are skipped automatically.</string>
     <string name="backup_stats_all">All: %1$d images (%2$s)</string>
     <string name="backup_stats_favorites">Favorites: %1$d images (%2$s)</string>
@@ -397,10 +493,6 @@
     <string name="backup_import_orphan_note">%1$d models in this backup are not installed. Their records were imported and can be viewed via the history filter (All models).</string>
     <string name="backup_failed">Operation failed: %1$s</string>
     <string name="backup_invalid_file">Not a valid Local Dream backup file</string>
-    <string name="delete_keep_history">Keep generation history</string>
-    <string name="delete_keep_history_hint">History stays viewable in the history page after the model is deleted</string>
-
-    <!-- History filter -->
     <string name="history_filter_apply">Apply</string>
     <string name="history_filter_reset">Reset</string>
     <string name="history_filter_models">Models</string>
@@ -421,24 +513,16 @@
     <string name="history_filter_sort_desc">Newest first</string>
     <string name="history_filter_sort_asc">Oldest first</string>
     <string name="history_view_filter">Filter</string>
-
-    <!-- Permissions -->
     <string name="permission_storage_required">Storage permission is required to save generated images</string>
     <string name="permission_notification_required">Notification permission is required for background image generation</string>
-
-    <!-- Run Screen extras -->
     <string name="gpu_runtime_warning_title">GPU Runtime Warning</string>
     <string name="please_crop_first">Please crop the image first</string>
     <string name="no_image_available">No image available</string>
     <string name="image_load_failed">Failed to load image</string>
-
-    <!-- Report -->
     <string name="report">Report</string>
     <string name="report_image_confirm">Report this image if you feel it is inappropriate. The parameters and image will be sent to the server for review.</string>
     <string name="report_success">Thanks for your report.</string>
     <string name="report_failed">Report failed</string>
-
-    <!-- Error messages extras -->
     <string name="error_title">Error</string>
     <string name="ok">OK</string>
     <string name="error_with_detail">Error: %s</string>
@@ -446,19 +530,7 @@
     <string name="img2img_failed_detail">img2img failed: %s</string>
     <string name="failed_to_start_backend">Failed to start backend: %s</string>
     <string name="executable_not_found">Executable not found: %s</string>
-    <string name="cannot_open_file">Cannot open the selected file</string>
     <string name="only_qualcomm_npu">Only Qualcomm devices support custom NPU models</string>
-    <string name="conversion_need_sd15">Please use an SD1.5 safetensors model</string>
-    <string name="converting_with_line">Converting: %s</string>
-
-    <!-- Temp file cleanup -->
-    <string name="clean_temp_files">Clean Temp Files</string>
-    <string name="clean_temp_confirm">Free up %s of temporary files (interrupted downloads and scratch buffers)?</string>
-    <string name="clean_temp_none">No temporary files to clean</string>
-    <string name="clean_temp_done">Freed %s</string>
-
-    <!-- Device link (remote control between two devices) -->
-    <string name="remote_link">Device link</string>
     <string name="remote_host_section">Host mode (this device runs models)</string>
     <string name="remote_host_hint">Let another device running Local Dream on the same network browse this device\'s models and generate images with them. While host mode is on, the control port (8808) and the generation port (8081) are open to your local network.</string>
     <string name="remote_host_start">Enter host mode</string>
@@ -471,13 +543,9 @@
     <string name="remote_connect_hint">Enter the address shown on the host device. The model list will then show the host\'s models, and generation runs on the host.</string>
     <string name="remote_host_field">Host address</string>
     <string name="remote_connect">Connect</string>
-    <string name="remote_disconnect">Disconnect</string>
     <string name="remote_refresh_models">Refresh model list</string>
-    <string name="remote_refresh_models_short">Refresh</string>
     <string name="remote_connect_failed_unreachable">Cannot reach the host. Check the address and make sure host mode is on.</string>
     <string name="remote_connected_to">Connected to %1$s</string>
-    <string name="remote_banner_connected">Models from %1$s</string>
-    <string name="remote_banner_offline">Host unreachable</string>
     <string name="remote_select_failed">Failed to start the model on the host</string>
     <string name="remote_port_hint">Default control port: %1$d. Use address:port to override.</string>
     <string name="remote_host_notify_title">Host mode active</string>
