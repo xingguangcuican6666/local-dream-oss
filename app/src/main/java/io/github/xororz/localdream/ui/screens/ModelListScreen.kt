@@ -3456,11 +3456,26 @@ internal fun ditRoleForFileName(path: String): String? {
 internal fun ditTargetFileName(role: String, ditKind: String, sourceName: String): String {
     val extension = sourceName.substringAfterLast('.', "safetensors")
     return when (role) {
-        DIT_ROLE_DIT -> if (extension == "gguf") "dit.gguf" else "dit.safetensors"
+        // On parts that need conv-rot weights the engine loads
+        // dit-convrot.safetensors and only falls back to dit.gguf/safetensors
+        // when BackendService does not pass --dit_convrot.
+        DIT_ROLE_DIT -> {
+            val convRot = ditKind in setOf("zimage", "klein") && DitEngine.usesConvRotWeights()
+            when {
+                convRot && extension == "safetensors" -> DitEngine.CONVROT_DIT
+                extension == "gguf" -> "dit.gguf"
+                else -> "dit.safetensors"
+            }
+        }
+
         DIT_ROLE_LLM -> "llm.gguf"
+
         DIT_ROLE_LLM_VISION -> "llm_vision.gguf"
+
         DIT_ROLE_VAE -> "vae.safetensors"
+
         DIT_ROLE_TOKENIZER -> "tokenizer.json"
+
         else -> error("unknown DiT role $role")
     }
 }
