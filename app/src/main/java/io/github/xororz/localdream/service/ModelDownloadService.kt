@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import io.github.xororz.localdream.R
+import io.github.xororz.localdream.data.DitEngine
 import io.github.xororz.localdream.data.Model
 import io.github.xororz.localdream.data.ModelStorage
 import io.github.xororz.localdream.utils.Http
@@ -282,10 +283,23 @@ class ModelDownloadService : Service() {
         for ((remote, local) in parts) {
             val dest = File(modelDir, local)
             val expected = sizes[remote] ?: -1L
+            // The published size is not a reliable check on its own: a file
+            // left by an older or modified package can happen to match it.
+            // Keep only a file whose size matches what this URL serves.
             if (dest.exists() && expected > 0 && dest.length() == expected) {
                 completedBytes += expected
                 Log.i(TAG, "Package file already complete: $local")
                 continue
+            }
+            // A conv-rot part is published under a different repository, so the
+            // other weights of the package may sit here under a name this
+            // package no longer uses. They are dead weight of several GB.
+            if (local == DitEngine.CONVROT_DIT) {
+                listOf("dit.gguf", "dit.safetensors").forEach { stale ->
+                    File(modelDir, stale).takeIf { it.isFile }?.let {
+                        if (it.delete()) Log.i(TAG, "Removed stale $stale before downloading $local")
+                    }
+                }
             }
             val part = File(modelDir, "$local.part")
             downloadFile(
