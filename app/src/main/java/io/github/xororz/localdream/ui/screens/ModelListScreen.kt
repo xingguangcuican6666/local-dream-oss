@@ -3501,11 +3501,30 @@ fun CustomDitModelDialog(
         }
     }
 
-    val roleLaunchers = required.associateWith { role ->
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            uri?.let { adopt(role, it) }
-        }
+    // One launcher per role, always registered in the same order: the set of
+    // required roles changes with the kind, and registering conditionally
+    // would reshuffle remember slots.
+    val adoptRole = rememberUpdatedState<(String, Uri) -> Unit>({ role, uri -> adopt(role, uri) })
+
+    @Composable
+    fun roleLauncher(role: String) = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        uri?.let { adoptRole.value(role, it) }
     }
+
+    val ditLauncher = roleLauncher(DIT_ROLE_DIT)
+    val llmLauncher = roleLauncher(DIT_ROLE_LLM)
+    val vaeLauncher = roleLauncher(DIT_ROLE_VAE)
+    val tokenizerLauncher = roleLauncher(DIT_ROLE_TOKENIZER)
+    val visionLauncher = roleLauncher(DIT_ROLE_LLM_VISION)
+    val roleLaunchers = mapOf(
+        DIT_ROLE_DIT to ditLauncher,
+        DIT_ROLE_LLM to llmLauncher,
+        DIT_ROLE_VAE to vaeLauncher,
+        DIT_ROLE_TOKENIZER to tokenizerLauncher,
+        DIT_ROLE_LLM_VISION to visionLauncher,
+    )
 
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
