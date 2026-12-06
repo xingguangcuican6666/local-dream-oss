@@ -21,7 +21,8 @@ env:
   ANDROID_NDK_VERSION: 28.0.13004108
   ANDROID_NDK_ROOT: /data/android-ndk-r28
   HEXAGON_SDK_ROOT: /data/hexagon-sdk
-  HEXAGON_TOOLCHAIN_IMAGE: ghcr.io/snapdragon-toolchain/arm64-android:main
+  # The image only publishes versioned tags (no :main / :latest).
+  HEXAGON_TOOLCHAIN_IMAGE: ghcr.io/snapdragon-toolchain/arm64-android:v0.8
 
 jobs:
   lint:
@@ -187,6 +188,8 @@ jobs:
           sudo mkdir -p "${HEXAGON_SDK_ROOT}"
           docker cp "${container_id}:/opt/hexagon/." "${HEXAGON_SDK_ROOT}/"
           docker rm "${container_id}"
+          echo "Hexagon SDK layout:"
+          ls "${HEXAGON_SDK_ROOT}"
           bash app/src/main/cpp/dit/build.sh
 
       - name: Upload native artifacts
