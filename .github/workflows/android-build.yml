@@ -20,7 +20,9 @@ env:
   QAIRT_URL: https://apigwx-aws.qualcomm.com/qsc/public/v1/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.51.0.260929/v2.51.0.260929.zip
   ANDROID_NDK_VERSION: 28.0.13004108
   ANDROID_NDK_ROOT: /data/android-ndk-r28
-  HEXAGON_SDK_ROOT: /data/hexagon-sdk
+  # Parent of the versioned SDK roots (e.g. .../hexagon-sdk/6.7.0.0); the DiT
+  # build step exports the versioned one as HEXAGON_SDK_ROOT.
+  HEXAGON_SDK_DIR: /data/hexagon-sdk
   # The image only publishes versioned tags (no :main / :latest).
   HEXAGON_TOOLCHAIN_IMAGE: ghcr.io/snapdragon-toolchain/arm64-android:v0.8
 
@@ -177,28 +179,27 @@ jobs:
       - name: Build DiT engine
         env:
           ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
-          # The Hexagon SDK's cmake helpers create toolchain dirs under the
-          # installed SDK (e.g. /opt/hexagon/6.7.0.0), not just in the build
-          # tree, so the build needs write access to it.
         run: |
           # libdit_engine.so is built as its own project (armv8.7a / API 28)
           # because stable-diffusion.cpp + ggml-hexagon need a newer baseline
           # than the core. The Hexagon SDK only ships in the Snapdragon
           # toolchain image; extract /opt/hexagon from it.
-          container_id="$(docker create "$HEXAGON_TOOLCHAIN_IMAGE" /bin/true)"
-          SDK_VERSION_DIR="${HEXAGON_SDK_ROOT}/6.7.0.0"
-          sudo rm -rf "${HEXAGON_SDK_ROOT}"
-          sudo mkdir -p "${SDK_VERSION_DIR}"
-          docker cp "${container_id}:/opt/hexagon/6.7.0.0/." "${SDK_VERSION_DIR}/"
-          docker rm "${container_id}"
-          sudo chown -R "$(id -u):$(id -g)" "${HEXAGON_SDK_ROOT}"
-          # The image ships the SDK read-only (555). Owning it is not enough:
-          # the backend's cmake helpers create dirs inside it, so restore the
-          # owner's write bit as well.
-          sudo chmod -R u+w "${HEXAGON_SDK_ROOT}"
+          #
+          # The extraction has to happen inside the image: the SDK ships with
+          # read-only directories, and docker cp writes directories as they
+          # are, so copying them out from the host fails with EACCES the moment
+          # a later member has to be added to one of them. Copying inside the
+          # container and fixing modes there sidesteps that.
+          sudo rm -rf "${HEXAGON_SDK_DIR}"
+          sudo mkdir -p "${HEXAGON_SDK_DIR}"
+          sudo chown "$(id -u):$(id -g)" "${HEXAGON_SDK_DIR}"
+          docker run --rm -v "${HEXAGON_SDK_DIR}:/out" "$HEXAGON_TOOLCHAIN_IMAGE" \
+            sh -c 'cp -a /opt/hexagon/6.7.0.0/. /out/ && chmod -R u+w /out'
+          SDK_VERSION_DIR="${HEXAGON_SDK_DIR}/6.7.0.0"
           echo "Hexagon SDK layout:"
-          ls "${HEXAGON_SDK_ROOT}" "${SDK_VERSION_DIR}"
-          # The backend wants the versioned SDK root, not its parent.
+          ls "${SDK_VERSION_DIR}"
+          # The backend wants the SDK root itself (it reads hexagon_sdk.json
+          # and its cmake helpers mkdir inside it), not the parent directory.
           echo "HEXAGON_SDK_ROOT=${SDK_VERSION_DIR}" >> "${GITHUB_ENV}"
           bash app/src/main/cpp/dit/build.sh
 
