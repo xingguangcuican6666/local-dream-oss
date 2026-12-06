@@ -3435,6 +3435,9 @@ internal fun ditRoleForFileName(path: String): String? {
         "vae" -> return DIT_ROLE_VAE
         "tokenizer" -> return DIT_ROLE_TOKENIZER
     }
+    // A Qwen3 text encoder's tokenizer.json sits at the package root, and
+    // loadTokenizer() wants a chat template, which only the encoder's own file
+    // carries. The "tokenizer" in its name is the only clue, so go by that.
     if (name.endsWith(".json") && name.contains("tokenizer")) return DIT_ROLE_TOKENIZER
     if ("vl" in name) return DIT_ROLE_LLM_VISION
 
