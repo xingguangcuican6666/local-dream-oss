@@ -269,6 +269,9 @@
     <string name="custom_dit_model_files_optional">任意ファイル</string>
     <string name="custom_dit_model_locate">すべてのファイルを自動検出</string>
     <string name="custom_dit_model_locating">モデルファイルを検索中…</string>
+    <string name="custom_dit_model_pick_folder">フォルダを選択</string>
+    <string name="custom_dit_model_pick_zip">ZIPを選択</string>
+    <string name="custom_dit_model_pick_file">ファイルを選択</string>
     <string name="custom_dit_model_located">%1$d 個のファイルを検出しました</string>
     <string name="custom_dit_model_missing">不足しているファイル：%1$s</string>
     <string name="custom_dit_model_unsupported">この端末には対応するSnapdragon NPUがありません（DiTエンジンには8 Gen 1以降が必要です）。</string>

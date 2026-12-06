@@ -264,6 +264,9 @@
     <string name="custom_dit_model_files_optional">선택 파일</string>
     <string name="custom_dit_model_locate">모든 파일 자동 찾기</string>
     <string name="custom_dit_model_locating">모델 파일을 찾는 중…</string>
+    <string name="custom_dit_model_pick_folder">폴더 선택</string>
+    <string name="custom_dit_model_pick_zip">ZIP 선택</string>
+    <string name="custom_dit_model_pick_file">파일 선택</string>
     <string name="custom_dit_model_located">%1$d개 파일을 찾았습니다</string>
     <string name="custom_dit_model_missing">누락된 파일: %1$s</string>
     <string name="custom_dit_model_unsupported">이 기기에는 지원되는 Snapdragon NPU가 없습니다(DiT 엔진은 8 Gen 1 이상 필요).</string>

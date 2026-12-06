@@ -269,6 +269,9 @@
     <string name="custom_dit_model_files_optional">可选文件</string>
     <string name="custom_dit_model_locate">自动查找全部文件</string>
     <string name="custom_dit_model_locating">正在查找模型文件…</string>
+    <string name="custom_dit_model_pick_folder">选择文件夹</string>
+    <string name="custom_dit_model_pick_zip">选择 ZIP</string>
+    <string name="custom_dit_model_pick_file">选择文件</string>
     <string name="custom_dit_model_located">已找到 %1$d 个文件</string>
     <string name="custom_dit_model_missing">缺少文件：%1$s</string>
     <string name="custom_dit_model_unsupported">本机没有受支持的骁龙 NPU（DiT 引擎需要 8 Gen 1 及更新芯片）。</string>
