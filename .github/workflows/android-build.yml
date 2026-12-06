@@ -200,8 +200,10 @@ jobs:
           ls "${SDK_VERSION_DIR}"
           # The backend wants the SDK root itself (it reads hexagon_sdk.json
           # and its cmake helpers mkdir inside it), not the parent directory.
+          # Export for later steps too, and pass it inline: GITHUB_ENV only
+          # applies from the next step on.
           echo "HEXAGON_SDK_ROOT=${SDK_VERSION_DIR}" >> "${GITHUB_ENV}"
-          bash app/src/main/cpp/dit/build.sh
+          HEXAGON_SDK_ROOT="${SDK_VERSION_DIR}" bash app/src/main/cpp/dit/build.sh
 
       - name: Upload native artifacts
         uses: actions/upload-artifact@v4
