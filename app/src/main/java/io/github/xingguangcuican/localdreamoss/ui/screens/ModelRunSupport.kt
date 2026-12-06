@@ -92,6 +92,7 @@ internal suspend fun checkBackendHealth(
     backendState: StateFlow<BackendService.BackendState>,
     servingModelId: StateFlow<String?>,
     expectedModelId: String,
+    backendHost: String,
     onHealthy: () -> Unit,
     onUnhealthy: () -> Unit,
 ) = withContext(Dispatchers.IO) {

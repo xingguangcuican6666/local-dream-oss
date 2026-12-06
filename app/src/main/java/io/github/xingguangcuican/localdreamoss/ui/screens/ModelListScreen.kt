@@ -34,6 +34,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -4564,8 +4566,9 @@ private fun AddApiModelDialog(
     onStartBackendService: (() -> Unit)? = null,
 ) {
     val commonSizes = listOf("256x256", "512x512", "768x768", "1024x1024", "1024x1792", "1792x1024")
+    val context = LocalContext.current
     val prefs = remember {
-        LocalContext.current.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
     }
     var name by remember(initialName) { mutableStateOf(initialName) }
     var modelId by remember(initialModelId) { mutableStateOf(initialModelId) }

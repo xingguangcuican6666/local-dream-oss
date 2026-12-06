@@ -1704,6 +1704,7 @@ fun ModelRunScreen(
                 backendState = BackendService.backendState,
                 servingModelId = BackendService.servingModelId,
                 expectedModelId = modelId,
+                backendHost = backendHost,
                 onHealthy = {
                     isCheckingBackend = false
                     backendReady = true
