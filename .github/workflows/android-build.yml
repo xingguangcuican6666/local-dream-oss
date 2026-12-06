@@ -176,7 +176,6 @@ jobs:
 
       - name: Build DiT engine
         env:
-          HEXAGON_SDK_ROOT: ${{ env.HEXAGON_SDK_ROOT }}
           ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
         run: |
           # libdit_engine.so is built as its own project (armv8.7a / API 28)
@@ -188,8 +187,19 @@ jobs:
           sudo mkdir -p "${HEXAGON_SDK_ROOT}"
           docker cp "${container_id}:/opt/hexagon/." "${HEXAGON_SDK_ROOT}/"
           docker rm "${container_id}"
+          # docker cp writes as root; the build runs as the runner user and the
+          # Hexagon toolchain also creates versioned dirs under the SDK root.
+          sudo chown -R "$(id -u):$(id -g)" "${HEXAGON_SDK_ROOT}"
           echo "Hexagon SDK layout:"
           ls "${HEXAGON_SDK_ROOT}"
+          # The build expects the versioned SDK root (e.g. .../hexagon/6.7.0.0).
+          for candidate in "${HEXAGON_SDK_ROOT}"/[0-9]*; do
+            if [ -d "${candidate}/tools/HEXAGON_Tools" ]; then
+              echo "HEXAGON_SDK_ROOT=${candidate}" >> "${GITHUB_ENV}"
+              echo "Using versioned SDK root ${candidate}"
+              break
+            fi
+          done
           bash app/src/main/cpp/dit/build.sh
 
       - name: Upload native artifacts

@@ -272,6 +272,20 @@
     <!-- Custom Model -->
     <string name="add_custom_model">Add Custom Model</string>
     <string name="add_custom_npu_model">Import Model ZIP</string>
+    <string name="add_custom_dit_model">Import DiT Model</string>
+    <string name="custom_dit_model_hint">Imports an existing DiT package from a folder or ZIP: the diffusion weights (dit.safetensors / dit.gguf), the text encoder (llm.gguf, plus llm_vision.gguf and the Qwen3 tokenizer.json for image-editing kinds), and the VAE (vae.safetensors). Files are matched by name, so a stable-diffusion.cpp layout such as diffusion_models/*.gguf, text_encoders/*.gguf and vae/ae.safetensors is recognised too.</string>
+    <string name="custom_dit_model_kind">DiT architecture</string>
+    <string name="custom_dit_model_files">Model files</string>
+    <string name="custom_dit_model_files_optional">Optional files</string>
+    <string name="custom_dit_model_pick_folder">Choose Folder</string>
+    <string name="custom_dit_model_pick_zip">Choose ZIP</string>
+    <string name="custom_dit_model_pick_file">Choose File</string>
+    <string name="custom_dit_model_import">Import</string>
+    <string name="custom_dit_model_locate">Locate all files automatically</string>
+    <string name="custom_dit_model_locating">Searching for model files…</string>
+    <string name="custom_dit_model_located">Found %1$d file(s)</string>
+    <string name="custom_dit_model_missing">Missing files: %1$s</string>
+    <string name="custom_dit_model_unsupported">This device has no supported Snapdragon NPU (the DiT engine needs an 8 Gen 1 or newer).</string>
     <string name="custom_model">Custom Model</string>
     <string name="custom_model_name">Model Name</string>
     <string name="custom_model_name_hint">Enter model name</string>
@@ -296,6 +310,8 @@
     <string name="model_conversion_failed">Conversion failed: %s</string>
     <string name="npu_model_added_success">Model added successfully!</string>
     <string name="npu_model_add_failed">Model import failed: %s</string>
+    <string name="dit_model_added_success">Model imported successfully!</string>
+    <string name="dit_model_add_failed">Model import failed: %s</string>
     <string name="preparing_model">Preparing model…</string>
     <string name="preparing_npu_model">Preparing model…</string>
     <string name="extracting_zip_file">Extracting ZIP file…</string>

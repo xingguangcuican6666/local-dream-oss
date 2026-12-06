@@ -262,6 +262,16 @@
     <!-- Custom Model -->
     <string name="add_custom_model">添加自定义模型</string>
     <string name="add_custom_npu_model">导入模型 ZIP</string>
+    <string name="add_custom_dit_model">导入 DiT 模型</string>
+    <string name="custom_dit_model_hint">从文件夹或 ZIP 导入完整的 DiT 模型包：扩散权重（dit.safetensors / dit.gguf）、文本编码器（llm.gguf，图像编辑类还需 llm_vision.gguf 与 Qwen3 的 tokenizer.json）以及 VAE（vae.safetensors）。文件按名称自动匹配，也兼容 stable-diffusion.cpp 的 diffusion_models/*.gguf、text_encoders/*.gguf、vae/ae.safetensors 目录结构。</string>
+    <string name="custom_dit_model_kind">DiT 架构</string>
+    <string name="custom_dit_model_files">模型文件</string>
+    <string name="custom_dit_model_files_optional">可选文件</string>
+    <string name="custom_dit_model_locate">自动查找全部文件</string>
+    <string name="custom_dit_model_locating">正在查找模型文件…</string>
+    <string name="custom_dit_model_located">已找到 %1$d 个文件</string>
+    <string name="custom_dit_model_missing">缺少文件：%1$s</string>
+    <string name="custom_dit_model_unsupported">本机没有受支持的骁龙 NPU（DiT 引擎需要 8 Gen 1 及更新芯片）。</string>
     <string name="custom_model">自定义模型</string>
     <string name="custom_model_name">模型名称</string>
     <string name="custom_model_name_hint">输入模型名称</string>
@@ -286,6 +296,8 @@
     <string name="model_conversion_failed">转换失败: %s</string>
     <string name="npu_model_added_success">模型添加成功！</string>
     <string name="npu_model_add_failed">模型导入失败：%s</string>
+    <string name="dit_model_added_success">模型导入成功！</string>
+    <string name="dit_model_add_failed">模型导入失败：%s</string>
     <string name="preparing_model">准备模型中…</string>
     <string name="preparing_npu_model">正在准备模型…</string>
     <string name="extracting_zip_file">解压ZIP文件中…</string>

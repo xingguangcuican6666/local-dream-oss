@@ -262,6 +262,16 @@
     <!-- Custom Model -->
     <string name="add_custom_model">カスタムモデルを追加</string>
     <string name="add_custom_npu_model">モデルZIPをインポート</string>
+    <string name="add_custom_dit_model">DiTモデルをインポート</string>
+    <string name="custom_dit_model_hint">フォルダまたはZIPからDiTパッケージ一式をインポートします：拡散モデルの重み（dit.safetensors / dit.gguf）、テキストエンコーダー（llm.gguf、画像編集系は llm_vision.gguf とQwen3の tokenizer.json も必要）、VAE（vae.safetensors）。ファイルは名前で自動的に照合され、stable-diffusion.cpp の diffusion_models/*.gguf、text_encoders/*.gguf、vae/ae.safetensors 構成にも対応します。</string>
+    <string name="custom_dit_model_kind">DiTアーキテクチャ</string>
+    <string name="custom_dit_model_files">モデルファイル</string>
+    <string name="custom_dit_model_files_optional">任意ファイル</string>
+    <string name="custom_dit_model_locate">すべてのファイルを自動検出</string>
+    <string name="custom_dit_model_locating">モデルファイルを検索中…</string>
+    <string name="custom_dit_model_located">%1$d 個のファイルを検出しました</string>
+    <string name="custom_dit_model_missing">不足しているファイル：%1$s</string>
+    <string name="custom_dit_model_unsupported">この端末には対応するSnapdragon NPUがありません（DiTエンジンには8 Gen 1以降が必要です）。</string>
     <string name="custom_model">カスタムモデル</string>
     <string name="custom_model_name">モデル名</string>
     <string name="custom_model_name_hint">モデル名を入力</string>
@@ -286,6 +296,8 @@
     <string name="model_conversion_failed">変換に失敗しました: %s</string>
     <string name="npu_model_added_success">モデルを追加しました！</string>
     <string name="npu_model_add_failed">モデルのインポートに失敗しました: %s</string>
+    <string name="dit_model_added_success">モデルをインポートしました！</string>
+    <string name="dit_model_add_failed">モデルのインポートに失敗しました: %s</string>
     <string name="preparing_model">モデルを準備しています…</string>
     <string name="preparing_npu_model">モデルを準備しています…</string>
     <string name="extracting_zip_file">ZIPファイルを解凍しています…</string>

@@ -257,6 +257,16 @@
     <!-- Custom Model -->
     <string name="add_custom_model">사용자 지정 모델 추가</string>
     <string name="add_custom_npu_model">모델 ZIP 가져오기</string>
+    <string name="add_custom_dit_model">DiT 모델 가져오기</string>
+    <string name="custom_dit_model_hint">폴더나 ZIP에서 DiT 패키지 전체를 가져옵니다: 확산 모델 가중치(dit.safetensors / dit.gguf), 텍스트 인코더(llm.gguf, 이미지 편집 계열은 llm_vision.gguf와 Qwen3 tokenizer.json도 필요), VAE(vae.safetensors). 파일 이름으로 자동 매칭하며 stable-diffusion.cpp의 diffusion_models/*.gguf, text_encoders/*.gguf, vae/ae.safetensors 구성도 지원합니다.</string>
+    <string name="custom_dit_model_kind">DiT 아키텍처</string>
+    <string name="custom_dit_model_files">모델 파일</string>
+    <string name="custom_dit_model_files_optional">선택 파일</string>
+    <string name="custom_dit_model_locate">모든 파일 자동 찾기</string>
+    <string name="custom_dit_model_locating">모델 파일을 찾는 중…</string>
+    <string name="custom_dit_model_located">%1$d개 파일을 찾았습니다</string>
+    <string name="custom_dit_model_missing">누락된 파일: %1$s</string>
+    <string name="custom_dit_model_unsupported">이 기기에는 지원되는 Snapdragon NPU가 없습니다(DiT 엔진은 8 Gen 1 이상 필요).</string>
     <string name="custom_model">사용자 지정 모델</string>
     <string name="custom_model_name">모델 이름</string>
     <string name="custom_model_name_hint">모델 이름 입력</string>
@@ -281,6 +291,8 @@
     <string name="model_conversion_failed">변환 실패: %s</string>
     <string name="npu_model_added_success">모델을 추가했습니다!</string>
     <string name="npu_model_add_failed">모델 가져오기 실패: %s</string>
+    <string name="dit_model_added_success">모델을 가져왔습니다!</string>
+    <string name="dit_model_add_failed">모델 가져오기 실패: %s</string>
     <string name="preparing_model">모델 준비 중…</string>
     <string name="preparing_npu_model">모델 준비 중…</string>
     <string name="extracting_zip_file">ZIP 파일 추출 중…</string>
