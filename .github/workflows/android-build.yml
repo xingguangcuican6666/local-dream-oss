@@ -16,15 +16,66 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  QAIRT_VERSION: 2.39.0.250926
-  QAIRT_URL: https://apigwx-aws.qualcomm.com/qsc/public/v1/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.39.0.250926/v2.39.0.250926.zip
+  QAIRT_VERSION: 2.51.0.260929
+  QAIRT_URL: https://apigwx-aws.qualcomm.com/qsc/public/v1/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.51.0.260929/v2.51.0.260929.zip
   ANDROID_NDK_VERSION: 28.0.13004108
   ANDROID_NDK_ROOT: /data/android-ndk-r28
+  # Parent of the versioned SDK roots (e.g. .../hexagon-sdk/6.7.0.0); the DiT
+  # build step exports the versioned one as HEXAGON_SDK_ROOT.
+  HEXAGON_SDK_DIR: /data/hexagon-sdk
+  # The image only publishes versioned tags (no :main / :latest).
+  HEXAGON_TOOLCHAIN_IMAGE: ghcr.io/snapdragon-toolchain/arm64-android:v0.8
 
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          # The repo vendors MNN as a recursive submodule, and one of its
+          # flatbuffers Android samples carries a wrapper jar that is outside
+          # Gradle's known-checksum list. We still use the root wrapper, so
+          # disable the action's repo-wide recursive validation here.
+          validate-wrappers: false
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The legacy "tools" package is no longer available in newer SDK
+          # repositories; only install platform-tools here (cmdline-tools is
+          # set up the action automatically via cmdline-tools-version).
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          if ! sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"; then
+            sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          fi
+          mkdir -p "${ANDROID_SDK_ROOT}/platforms"
+          if [ -d "${ANDROID_SDK_ROOT}/platforms/android-37.0" ]; then
+            ln -sfn "${ANDROID_SDK_ROOT}/platforms/android-37.0" "${ANDROID_SDK_ROOT}/platforms/android-37"
+          fi
+
+      - name: Run formatting checks
+        run: ./gradlew --stacktrace :app:ktlintCheck
+
+  # Builds the QNN backend executable and packages qnnlibs/assets into
+  # app/src/main/{jniLibs,assets}; the APK job consumes the artifact.
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
 
     steps:
       - name: Check out repository
@@ -43,21 +94,9 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          # The repo vendors MNN as a recursive submodule, and one of its
-          # flatbuffers Android samples carries a wrapper jar that is outside
-          # Gradle's known-checksum list. We still use the root wrapper, so
-          # disable the action's repo-wide recursive validation here.
-          validate-wrappers: false
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # The legacy "tools" package is no longer available in newer SDK
-          # repositories; only install platform-tools here (cmdline-tools is
-          # set up by the action automatically via cmdline-tools-version).
           packages: platform-tools
 
       - name: Install host build tools
@@ -80,13 +119,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          if ! sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}"; then
-            sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}"
-          fi
-          mkdir -p "${ANDROID_SDK_ROOT}/platforms"
-          if [ -d "${ANDROID_SDK_ROOT}/platforms/android-37.0" ]; then
-            ln -sfn "${ANDROID_SDK_ROOT}/platforms/android-37.0" "${ANDROID_SDK_ROOT}/platforms/android-37"
-          fi
+          sdkmanager "platform-tools" "ndk;${ANDROID_NDK_VERSION}"
           sudo mkdir -p /data
           sudo ln -sfn "${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" "${ANDROID_NDK_ROOT}"
 
@@ -97,7 +130,7 @@ jobs:
           else
             rm -rf /tmp/qairt-download
             mkdir -p /tmp/qairt-download
-            curl -L "${QAIRT_URL}" -o /tmp/qairt-download/qairt.zip
+            curl -L --fail "${QAIRT_URL}" -o /tmp/qairt-download/qairt.zip
           fi
           rm -rf /tmp/qairt-download/raw
           mkdir -p /tmp/qairt-download/raw
@@ -136,19 +169,99 @@ jobs:
 
       - name: Build native backend
         working-directory: app/src/main/cpp
+        env:
+          QNN_SDK_ROOT: /data/qairt/2.51.0.260929
         run: |
           ccache --max-size=1G
           ccache --show-config
           ./build.sh
+
+      - name: Build DiT engine
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
+        run: |
+          # libdit_engine.so is built as its own project (armv8.7a / API 28)
+          # because stable-diffusion.cpp + ggml-hexagon need a newer baseline
+          # than the core. The Hexagon SDK only ships in the Snapdragon
+          # toolchain image; extract /opt/hexagon from it.
+          #
+          # The extraction has to happen inside the image: the SDK ships with
+          # read-only directories, and docker cp writes directories as they
+          # are, so copying them out from the host fails with EACCES the moment
+          # a later member has to be added to one of them. Copying inside the
+          # container and fixing modes there sidesteps that.
+          sudo rm -rf "${HEXAGON_SDK_DIR}"
+          sudo mkdir -p "${HEXAGON_SDK_DIR}"
+          sudo chown "$(id -u):$(id -g)" "${HEXAGON_SDK_DIR}"
+          docker run --rm -v "${HEXAGON_SDK_DIR}:/out" "$HEXAGON_TOOLCHAIN_IMAGE" \
+            sh -c 'cp -a /opt/hexagon/6.7.0.0/. /out/ && chmod -R u+w /out'
+          SDK_VERSION_DIR="${HEXAGON_SDK_DIR}"
+          echo "Hexagon SDK layout:"
+          ls "${SDK_VERSION_DIR}"
+          # The backend wants the SDK root itself (it reads hexagon_sdk.json
+          # and its cmake helpers mkdir inside it), not the parent directory.
+          # Export for later steps too, and pass it inline: GITHUB_ENV only
+          # applies from the next step on.
+          echo "HEXAGON_SDK_ROOT=${SDK_VERSION_DIR}" >> "${GITHUB_ENV}"
+          HEXAGON_SDK_ROOT="${SDK_VERSION_DIR}" bash app/src/main/cpp/dit/build.sh
+
+      - name: Upload native artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-artifacts
+          path: |
+            app/src/main/jniLibs/arm64-v8a/*.so
+            app/src/main/assets/qnnlibs/
+            app/src/main/assets/ditlibs/
+            app/src/main/assets/licenses/
+          if-no-files-found: error
+
+  apk:
+    needs: [lint, native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          if ! sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"; then
+            sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          fi
+          mkdir -p "${ANDROID_SDK_ROOT}/platforms"
+          if [ -d "${ANDROID_SDK_ROOT}/platforms/android-37.0" ]; then
+            ln -sfn "${ANDROID_SDK_ROOT}/platforms/android-37.0" "${ANDROID_SDK_ROOT}/platforms/android-37"
+          fi
+
+      - name: Download native artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: native-artifacts
+          path: app/src/main
 
       - name: Assemble debug APKs
         run: ./gradlew --stacktrace :app:assembleBasicDebug :app:assembleFilterDebug
 
       - name: Run unit tests
         run: ./gradlew --stacktrace :app:testBasicDebugUnitTest :app:testFilterDebugUnitTest
-
-      - name: Run formatting checks
-        run: ./gradlew --stacktrace :app:ktlintCheck
 
       - name: Restore release keystore
         if: github.event_name != 'pull_request'
@@ -185,7 +298,7 @@ jobs:
           path: |
             app/build/outputs/apk/basic/debug/*.apk
             app/build/outputs/apk/filter/debug/*.apk
-            app/src/main/jniLibs/arm64-v8a/libstable_diffusion_core.so
+            app/src/main/jniLibs/arm64-v8a/*.so
           if-no-files-found: error
 
       - name: Upload signed release artifacts
