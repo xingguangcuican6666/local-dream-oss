@@ -281,8 +281,10 @@ class PipelineDit : public Pipeline {
   // Used by guidance-distilled DiTs; Qwen ignores this field. Qwen's default
   // CFG scale is 1, which keeps sampling conditional-only.
   static constexpr float kDistilledGuidance = 3.5f;
-  // 1536x1536 still decodes whole on the devices this runs on; 2048 does not.
-  static constexpr long kTileAbovePixels = 1536L * 1536L;
+  // Whole-frame VAE decode needs one HTP buffer ~0.3x the output pixel count;
+  // FastRPC refuses to map more than ~3.6 GiB into the CDSP at once on these
+  // devices, so decode in tiles from 768x768 up.
+  static constexpr long kTileAbovePixels = 768L * 768L;
 
   bool isNativeEditModel() const {
     return kind_ == DIT_MODEL_FLUX2_KLEIN ||

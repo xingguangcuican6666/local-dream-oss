@@ -14,6 +14,9 @@ set(SDCPP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../3rdparty/stable-diffusion.cpp")
 
 # Local fixes that have not landed in the pinned upstream revisions. A patch
 # that already reverse-applies is left alone, so reconfiguring is idempotent.
+#
+# Fixes that need to change stable-diffusion.cpp itself live in our fork of it
+# instead (see .gitmodules); this is only for revisions the pin does not carry.
 function(apply_local_patch patch_file work_dir)
     execute_process(
         COMMAND git apply --reverse --check "${patch_file}"
@@ -33,7 +36,6 @@ function(apply_local_patch patch_file work_dir)
         endif()
     endif()
 endfunction()
-apply_local_patch("${CMAKE_CURRENT_SOURCE_DIR}/stable-diffusion.cpp.patch" "${SDCPP_DIR}")
 apply_local_patch("${CMAKE_CURRENT_SOURCE_DIR}/ggml.patch" "${SDCPP_DIR}/ggml")
 
 set(GGML_HEXAGON ON CACHE BOOL "" FORCE)
