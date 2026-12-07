@@ -26,11 +26,11 @@ detekt {
 }
 
 android {
-    namespace = "io.github.xororz.localdream"
+    namespace = "io.github.xingguangcuican6666.localdream.oss"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.xororz.localdream"
+        applicationId = "io.github.xingguangcuican6666.localdream.oss"
         minSdk = 28
 //        minSdk = 31
         targetSdk = 37
