@@ -313,6 +313,16 @@ dit_ctx *engine_create(const dit_ctx_params *params) {
     if (auto_budget.params_disk) sd_params.params_backend = "all=disk";
   }
 
+  // Android libc++ streams can issue one read per 4 KiB of GGUF weights.
+  // Map disk-backed files on demand, without populating or pinning them.
+  // ModelLoader falls back to reads if mapping a file fails.
+  const char *mmap_override = std::getenv("LOCALDREAM_DIT_MMAP");
+  sd_params.enable_mmap = mmap_override
+      ? std::strcmp(mmap_override, "0") != 0
+      : sd_params.params_backend && std::strcmp(sd_params.params_backend, "all=disk") == 0;
+  forward_log(SD_LOG_INFO, sd_params.enable_mmap ? "DiT weight I/O: mmap requested\n"
+                                                 : "DiT weight I/O: read\n", nullptr);
+
   auto *ctx = new dit_ctx();
   ctx->kind = params->kind;
   ctx->htp_dev_name = diffusion_device_name(params->backend);
