@@ -16,7 +16,7 @@
 #include <functional>
 #include <memory>
 #include <limits>
-#include "httplib.h"
+#include "OpenAiImageStore.hpp"
 #include "json.hpp"
 
 struct OpenAiHttpError : public std::runtime_error {
@@ -43,6 +43,9 @@ struct OpenAiRouteOptions {
 
 struct OpenAiPreparedRequest {
   std::vector<nlohmann::json> items;
+  bool stream = false;
+  bool urls = false;
+  int partial_images = 0;
 };
 
 inline void setOpenAiError(httplib::Response &res, int status,
@@ -261,8 +264,18 @@ inline nlohmann::json buildInternalGenerationJson(
   check("moderation", {"auto"});
   check("input_fidelity", {"low", "high"});
   check("store", {false});
-  check("stream", {false});
-  check("partial_images", {0});
+  check("stream", {true, false});
+  check("response_format", {"b64_json", "url"});
+  if (json.contains("partial_images")) {
+    const auto &count = json["partial_images"];
+    if (!count.is_number_integer() || count < 0 || count > 3 ||
+        (count != 0 && !json.value("stream", false)))
+      throw OpenAiHttpError(400, "Use 0 to 3 partial images with streaming",
+                            "invalid_request_error", "partial_images");
+  }
+  if (json.value("stream", false) && json.value("response_format", "") == "url")
+    throw OpenAiHttpError(400, "Image stream events require b64_json",
+                          "invalid_request_error", "response_format");
   check("output_format", {"png", "jpeg"});
   if (!json.contains("prompt") || !json["prompt"].is_string() ||
       trimAscii(json["prompt"]).empty())
@@ -270,12 +283,6 @@ inline nlohmann::json buildInternalGenerationJson(
                           "invalid_request_error", "prompt");
 
   std::string prompt = json.value("prompt", std::string());
-  std::string response_format = json.value("response_format", "b64_json");
-  if (response_format != "b64_json") {
-    throw OpenAiHttpError(400, "Only response_format='b64_json' is supported",
-                          "invalid_request_error", "response_format");
-  }
-
   nlohmann::json internal_json = {{"prompt", prompt},
                                   {"output_format", json.value("output_format", "png")},
                                   {"show_diffusion_process", false}};
@@ -333,6 +340,15 @@ inline OpenAiPreparedRequest parseOpenAiGenerationRequest(
   }
 
   OpenAiPreparedRequest prepared;
+  prepared.stream = json.value("stream", false);
+  prepared.urls = json.value("response_format", "") == "url";
+  prepared.partial_images = json.value("partial_images", 0);
+  if (prepared.partial_images) {
+    internal_base["show_diffusion_process"] = true;
+    internal_base["preview_format"] = internal_base["output_format"];
+    internal_base["show_diffusion_stride"] =
+        std::max(1, internal_base.value("steps", 20) / (prepared.partial_images + 1));
+  }
   prepared.items.reserve(count);
   for (int i = 0; i < count; ++i) {
     auto item = internal_base;
@@ -459,26 +475,188 @@ inline OpenAiPreparedRequest parseOpenAiEditRequest(
   return prepared;
 }
 
-inline nlohmann::json buildOpenAiImagesResponse(
-    const std::vector<std::string> &images_b64, const std::string &model,
-    const std::string &format, int width, int height) {
-  nlohmann::json data = nlohmann::json::array();
-  for (const auto &image : images_b64) {
-    data.push_back({{"b64_json", image}});
+// Chat clients use the last user turn as the image instruction. Earlier
+// assistant Markdown must not be interpreted as a new prompt or fetched.
+inline OpenAiPreparedRequest parseOpenAiChat(nlohmann::json body,
+                                             const OpenAiRouteOptions &opts) {
+  using Json = nlohmann::json;
+  if (!body.is_object() || !body.contains("messages") ||
+      !body["messages"].is_array() || body["messages"].empty())
+    throw OpenAiHttpError(400, "Expected chat messages", "invalid_request_error",
+                          "messages");
+  const auto &turn = body["messages"].back();
+  if (!turn.is_object() || turn.value("role", "") != "user" ||
+      !turn.contains("content"))
+    throw OpenAiHttpError(400, "End the conversation with a user message",
+                          "invalid_request_error", "messages");
+
+  std::string prompt;
+  std::vector<std::string> images;
+  const auto &content = turn["content"];
+  if (content.is_string()) {
+    prompt = content.get<std::string>();
+  } else if (content.is_array()) {
+    for (const auto &part : content) {
+      auto type = part.value("type", "");
+      if (type == "text") {
+        if (!prompt.empty()) prompt += "\n";
+        prompt += part.at("text").get<std::string>();
+      } else if (type == "image_url") {
+        if (!opts.supports_img2img || images.size() >= 16 ||
+            (!images.empty() && !opts.supports_references))
+          throw OpenAiHttpError(400, "Unsupported number of input images",
+                                "invalid_request_error", "messages");
+        images.push_back(openAiDataImage(
+            Json{{"image_url", part.at("image_url").at("url")}}, "messages"));
+      } else {
+        throw OpenAiHttpError(400, "Expected text or image_url content",
+                              "invalid_request_error", "messages");
+      }
+    }
   }
-  return {{"created", static_cast<long long>(std::time(nullptr))},
-          {"model", model}, {"output_format", format}, {"background", "opaque"},
-          {"size", std::to_string(width) + "x" + std::to_string(height)},
-          {"data", std::move(data)}};
+  body.erase("messages");
+  body["prompt"] = prompt;
+  for (auto key : {"temperature", "top_p", "max_tokens", "max_completion_tokens",
+                   "frequency_penalty", "presence_penalty", "stop", "stream_options"})
+    body.erase(key);
+  if (body.contains("response_format") && body["response_format"].is_object() &&
+      body["response_format"].value("type", "") == "text")
+    body.erase("response_format");
+  auto prepared = parseOpenAiGenerationRequest(std::move(body), opts);
+  if (prepared.partial_images)
+    throw OpenAiHttpError(400, "Use the Images API for partial images",
+                          "invalid_request_error", "partial_images");
+  if (!images.empty()) {
+    auto base = std::move(images.front());
+    images.erase(images.begin());
+    for (auto &item : prepared.items) {
+      item["image"] = base;
+      if (!images.empty()) item["reference_images"] = images;
+    }
+  }
+  return prepared;
 }
 
-using OpenAiHandler = std::function<void(const OpenAiPreparedRequest &,
-                                         httplib::Response &)>;
+struct OpenAiResult {
+  std::string b64;
+  int width, height;
+};
+using OpenAiProgress = std::function<void(int, int, const std::string &)>;
+using OpenAiHandler = std::function<OpenAiResult(const nlohmann::json &,
+                                                const OpenAiProgress &)>;
+
+inline nlohmann::json openAiChatResponse(const std::string &id,
+                                         const std::string &model,
+                                         const nlohmann::json &choices,
+                                         bool stream) {
+  return {{"id", id}, {"model", model}, {"created", std::time(nullptr)},
+          {"object", stream ? "chat.completion.chunk" : "chat.completion"},
+          {"choices", choices}};
+}
+
+inline void writeOpenAiEvent(httplib::DataSink &sink, const std::string &data,
+                             const std::string &type = "") {
+  auto event = (type.empty() ? "" : "event: " + type + "\n") +
+               "data: " + data + "\n\n";
+  if (!sink.is_writable() || !sink.write(event.data(), event.size()))
+    throw std::runtime_error("Client disconnected");
+}
+
+struct OpenAiJob {
+  using Json = nlohmann::json;
+  OpenAiPreparedRequest request;
+  OpenAiHandler generate;
+  std::shared_ptr<OpenAiImageStore> store;
+  std::string model, origin, prefix;
+  bool chat;
+
+  Json run(httplib::DataSink *sink = nullptr) const {
+    const auto id = chat ? "chatcmpl-" + openAiRandomId() : "";
+    Json results = Json::array();
+    OpenAiImageStore::Batch downloads;
+    const std::string format = request.items.front().at("output_format");
+    std::string size;
+    for (size_t i = 0; i < request.items.size(); ++i) {
+      const auto &item = request.items[i];
+      int partial = 0;
+      auto imageEvent = [&](const std::string &b64, bool final) {
+        auto type = prefix + (final ? ".completed" : ".partial_image");
+        Json event = {{"type", type}, {"b64_json", b64}, {"model", model},
+                      {"created_at", std::time(nullptr)}, {"background", "opaque"},
+                      {"output_format", format}, {"quality", "auto"},
+                      {"size", final ? size : "auto"}, {"output_index", i}};
+        if (final) {
+          // Local inference has no billable OpenAI tokens.
+          event["usage"] = {{"input_tokens", 0}, {"output_tokens", 0},
+                            {"total_tokens", 0},
+                            {"input_tokens_details", {{"text_tokens", 0},
+                                                       {"image_tokens", 0}}}};
+        } else {
+          event["partial_image_index"] = partial++;
+        }
+        writeOpenAiEvent(*sink, event.dump(), type);
+      };
+      auto chatChunk = [&](const Json &delta, const Json &finish) {
+        Json choice = {{"index", i}, {"delta", delta}, {"finish_reason", finish}};
+        writeOpenAiEvent(*sink, openAiChatResponse(
+            id, model, Json::array({choice}), true).dump());
+      };
+      if (sink && chat) chatChunk({{"role", "assistant"}, {"content", ""}}, nullptr);
+      auto result = generate(item, [&](int, int, const std::string &preview) {
+        if (!sink) return;
+        if (!preview.empty() && partial < request.partial_images) {
+          imageEvent(preview, false);
+        } else {
+          static constexpr char progress[] = ": progress\n\n";
+          if (!sink->is_writable() || !sink->write(progress, sizeof(progress) - 1))
+            throw std::runtime_error("Client disconnected");
+        }
+      });
+      size = std::to_string(result.width) + "x" + std::to_string(result.height);
+      if (chat || request.urls) {
+        auto url = origin + downloads.add(base64_decode(result.b64), format);
+        if (chat) {
+          auto text = "![Generated image](" + url + ")";
+          if (sink) {
+            store->publish(std::move(downloads));
+            downloads = {};
+            chatChunk({{"content", text}}, nullptr);
+            chatChunk(Json::object(), "stop");
+          } else {
+            results.push_back({{"index", i}, {"finish_reason", "stop"},
+                               {"message", {{"role", "assistant"}, {"content", text}}}});
+          }
+        } else {
+          results.push_back({{"url", url}});
+        }
+      } else if (sink) {
+        imageEvent(result.b64, true);
+      } else {
+        results.push_back({{"b64_json", std::move(result.b64)}});
+      }
+    }
+    if (sink) {
+      writeOpenAiEvent(*sink, "[DONE]");
+      return nullptr;
+    }
+    if (chat || request.urls) store->publish(std::move(downloads));
+    if (chat) return openAiChatResponse(id, model, results, false);
+    return {{"created", std::time(nullptr)}, {"model", model},
+            {"output_format", format}, {"background", "opaque"},
+            {"size", size}, {"data", std::move(results)}};
+  }
+};
 
 inline void registerOpenAiRoutes(httplib::Server &server, OpenAiRouteOptions opts,
                                  OpenAiHandler generate) {
   if (opts.active_model.empty()) opts.active_model = "local-dream";
-  auto handler = [opts, generate](const httplib::Request &req,
+  auto store = std::make_shared<OpenAiImageStore>();
+  server.Get(R"(/v1/images/files/[0-9a-f]{48})",
+             [store](const httplib::Request &req, httplib::Response &res) {
+    if (!store->get(req.path, res))
+      setOpenAiError(res, 404, "Image expired or not found", "invalid_request_error");
+  });
+  auto handler = [opts, generate, store](const httplib::Request &req,
                                   httplib::Response &res) {
     try {
       requireOpenAiAuthorization(req, opts);
@@ -495,11 +673,37 @@ inline void registerOpenAiRoutes(httplib::Server &server, OpenAiRouteOptions opt
         res.set_content(model.dump(), "application/json");
         return;
       }
-      auto prepared = req.path == "/v1/images/edits"
-                          ? parseOpenAiEditRequest(req, opts)
-                          : parseOpenAiGenerationRequest(
-                                nlohmann::json::parse(req.body), opts);
-      generate(prepared, res);
+      bool chat = req.path == "/v1/chat/completions";
+      bool edit = req.path == "/v1/images/edits";
+      OpenAiPreparedRequest prepared;
+      if (edit) prepared = parseOpenAiEditRequest(req, opts);
+      else if (chat) prepared = parseOpenAiChat(nlohmann::json::parse(req.body), opts);
+      else prepared = parseOpenAiGenerationRequest(nlohmann::json::parse(req.body), opts);
+
+      OpenAiJob job{std::move(prepared), generate, store, opts.active_model,
+                    openAiOrigin(req), edit ? "image_edit" : "image_generation", chat};
+      res.set_header("Cache-Control", "no-store");
+      if (!job.request.stream) {
+        res.set_content(job.run().dump(), "application/json");
+        return;
+      }
+      res.set_header("X-Accel-Buffering", "no");
+      res.set_chunked_content_provider("text/event-stream",
+          [job = std::move(job)](size_t, httplib::DataSink &sink) {
+        try {
+          job.run(&sink);
+        } catch (const std::exception &e) {
+          if (!sink.is_writable()) return false;
+          nlohmann::json error = {{"error", {{"message", e.what()},
+                                              {"type", "server_error"}}}};
+          auto data = "event: error\ndata: " +
+              error.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) +
+              "\n\n";
+          if (!sink.write(data.data(), data.size())) return false;
+        }
+        sink.done();
+        return true;
+      });
     } catch (const OpenAiHttpError &e) {
       setOpenAiError(res, e.status, e.what(), e.type, e.param);
     } catch (const nlohmann::json::exception &e) {
@@ -514,6 +718,7 @@ inline void registerOpenAiRoutes(httplib::Server &server, OpenAiRouteOptions opt
   server.Get(R"(/v1/models/([^/]+))", handler);
   server.Post("/v1/images/generations", handler);
   server.Post("/v1/images/edits", handler);
+  server.Post("/v1/chat/completions", handler);
 }
 
 #endif  // OPENAI_COMPAT_HPP

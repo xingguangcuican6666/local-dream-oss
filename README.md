@@ -37,7 +37,7 @@ For certain reasons, all guides and documentation have been moved to [Guide Site
 Start a model in Local Dream and enable the OpenAI-compatible API. The base URL
 on the device is `http://127.0.0.1:8081/v1`. From another device, enable LAN
 access and replace 127.0.0.1 with the phone's address. Use a trusted network.
-The optional Bearer key protects only the OpenAI routes. Restart the backend
+The optional Bearer key protects model and inference requests. Download links carry their own access tokens. Restart the backend
 after changing the key or the API switch.
 
 ```python
@@ -69,9 +69,35 @@ Path("moonlight.png").write_bytes(base64.b64decode(edited.data[0].b64_json))
   `jpeg`. JPEG supports `output_compression`. Quality, style and input fidelity
   presets are accepted as hints only. Use `extra_body` for local controls such
   as `steps`, `cfg`, `seed` and `negative_prompt`.
-- The API does not host image URLs, fetch remote images, resolve cloud file IDs,
-  stream partial images, generate transparent backgrounds or serve Chat
-  Completions and Responses.
+- For generation or editing, set `stream=True` and `partial_images=0..3`.
+  SSE events use `image_generation` or `image_edit` with `.partial_image` and
+  `.completed` suffixes. Only models with previews emit intermediate frames.
+  Streamed images always use Base64. Local billable token counts are zero.
+- For a non-streaming download, use `response_format="url"`. Anyone with
+  the link can download the image without a key. Links use the device's
+  local HTTP address and expire after 10 minutes, on backend restart, or
+  earlier if the in-memory cache reaches 64 images or 64 MiB. Save images
+  promptly. Reverse proxies may need to rewrite the returned address.
+- `POST /v1/chat/completions` accepts the final user message as an image
+  prompt. Include text and `image_url` parts with Base64 data URLs for edits.
+  The assistant returns a Markdown image link, also with `stream=True`.
+  This adapter has no language model, conversation memory or tool calling.
+  It does not fetch external URLs or resolve cloud file IDs.
+
+```python
+for event in client.images.generate(model=model, prompt="A snowy forest",
+                                    stream=True, partial_images=2):
+    if event.type == "image_generation.completed":
+        Path("forest.png").write_bytes(base64.b64decode(event.b64_json))
+
+result = client.images.generate(model=model, prompt="A canyon", response_format="url")
+print(result.data[0].url)
+
+chat = client.chat.completions.create(
+    model=model, messages=[{"role": "user", "content": "Draw a red fox"}]
+)
+print(chat.choices[0].message.content)
+```
 
 <details>
 <summary>Run SDK integration tests on Linux</summary>

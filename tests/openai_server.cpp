@@ -5,20 +5,17 @@
 int main(int argc, char **) {
   httplib::Server server;
   registerOpenAiRoutes(server, {false, true, "secret", "test-model", argc > 1},
-      [](const OpenAiPreparedRequest &request, httplib::Response &res) {
-        std::vector<std::string> images;
-        for (const auto &item : request.items) {
-          if (item["prompt"] == "render") {
-            GenerationResult pixel{{12, 34, 56}, 1, 1, 3, 0, 0};
-            images.push_back(encodeResultImage(pixel, item.at("output_format"),
-                                               item.value("output_compression", 95)));
-          } else {
-            images.push_back(base64_encode(item.dump()));
-          }
-        }
-        auto response = buildOpenAiImagesResponse(
-            images, "test-model", request.items.front().at("output_format"), 1, 1);
-        res.set_content(response.dump(), "application/json");
+      [](const nlohmann::json &item, const OpenAiProgress &progress) {
+        if (item["prompt"] == "fail") throw std::runtime_error("fixture error");
+        if (item["prompt"] != "render")
+          return OpenAiResult{base64_encode(item.dump()), 1, 1};
+        GenerationResult pixel{{12, 34, 56}, 1, 1, 3, 0, 0};
+        auto encoded = encodeResultImage(pixel, item.at("output_format"),
+                                         item.value("output_compression", 95));
+        progress(0, 4, "");
+        if (item.at("show_diffusion_process"))
+          for (int i = 1; i <= 4; ++i) progress(i, 4, encoded);
+        return OpenAiResult{encoded, 1, 1};
       });
   int port = server.bind_to_any_port("127.0.0.1");
   if (port <= 0) return 1;

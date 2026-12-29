@@ -646,34 +646,17 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
       pipeline->supportsReferenceEditing(),
   };
 
-  auto handle_openai_request =
-      [pipeline, model = route_opts.active_model](
-          const OpenAiPreparedRequest &prepared, httplib::Response &res) {
-        int width = 0, height = 0;
-        std::vector<std::string> images_b64;
-        images_b64.reserve(prepared.items.size());
-        for (const auto &item_json : prepared.items) {
-          GenerationRequest req = parseGenerationRequest(
-              item_json, pipeline->isSdxl(), pipeline->isAnima(),
-              pipeline->supportsImg2Img(), pipeline->supportsReferenceEditing(),
-              pipeline->supportsUltrafix());
-          auto result = runGenerationLocked(
-              pipeline, req,
-              [](int, int, const std::string &) {
-                // OpenAI-compatible routes return only the final image.
-              });
-          width = result.width;
-          height = result.height;
-          images_b64.push_back(encodeResultImage(
-              result, req.output_format, item_json.value("output_compression", 95)));
-        }
-        res.status = 200;
-        auto response = buildOpenAiImagesResponse(
-            images_b64, model, prepared.items.front().at("output_format"), width, height);
-        res.set_content(response.dump(), "application/json");
-      };
-
-  registerOpenAiRoutes(svr, route_opts, handle_openai_request);
+  registerOpenAiRoutes(svr, route_opts,
+      [pipeline](const nlohmann::json &item, const ProgressCallback &progress) {
+        auto req = parseGenerationRequest(
+            item, pipeline->isSdxl(), pipeline->isAnima(),
+            pipeline->supportsImg2Img(), pipeline->supportsReferenceEditing(),
+            pipeline->supportsUltrafix());
+        auto result = runGenerationLocked(pipeline, req, progress);
+        return OpenAiResult{encodeResultImage(
+            result, req.output_format, item.value("output_compression", 95)),
+            result.width, result.height};
+      });
 }
 
 // Binary protocol upscale endpoint - optimized for performance.

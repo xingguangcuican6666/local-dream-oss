@@ -6,6 +6,8 @@ import subprocess
 import sys
 import unittest
 import zlib
+from urllib.error import HTTPError
+from urllib.request import urlopen
 
 import openai
 
@@ -92,9 +94,91 @@ class Routes(unittest.TestCase):
         item, = unpack(self.api.images.edit(prompt="edit", images=[{"image_url": url}]))
         self.assertEqual(base64.b64decode(item["image"]), png(255))
 
+    def test_stream(self):
+        events = list(self.api.images.generate(prompt="render", stream=True, partial_images=2))
+        self.assertEqual([e.type for e in events], [
+            "image_generation.partial_image", "image_generation.partial_image",
+            "image_generation.completed"])
+        self.assertEqual([e.partial_image_index for e in events[:-1]], [0, 1])
+        for e in events:
+            self.assertTrue(base64.b64decode(e.b64_json).startswith(b"\x89PNG"))
+        events = list(self.api.images.edit(prompt="render", image=png(255),
+                                           stream=True, partial_images=1))
+        self.assertEqual([e.type for e in events],
+                         ["image_edit.partial_image", "image_edit.completed"])
+        self.assertEqual(events[-1].size, "1x1")
+
+    def test_stream_error(self):
+        with self.assertRaises(openai.APIError):
+            list(self.api.images.generate(prompt="fail", stream=True))
+
+    def test_urls(self):
+        result = self.api.images.generate(prompt="render", n=2, response_format="url",
+                                          output_format="jpeg")
+        a, b = result.data
+        self.assertNotEqual(a.url, b.url)
+        self.assertIsNone(a.b64_json)
+        self.assertNotIn("secret", a.url)
+        with urlopen(a.url, timeout=5) as image:
+            self.assertEqual(image.headers.get_content_type(), "image/jpeg")
+            self.assertTrue(image.read().startswith(b"\xff\xd8"))
+        with self.assertRaises(HTTPError) as error:
+            urlopen(a.url[:-48] + "0" * 48, timeout=5)
+        error.exception.close()
+        self.assertEqual(error.exception.code, 404)
+
+    def test_download_eviction(self):
+        first = self.api.images.edit(prompt="render", image=png(255),
+                                     response_format="url").data[0].url
+        for _ in range(7):
+            latest = self.api.images.generate(prompt="render", n=10, response_format="url")
+        with self.assertRaises(HTTPError) as error:
+            urlopen(first, timeout=5)
+        error.exception.close()
+        self.assertEqual(error.exception.code, 404)
+        with urlopen(latest.data[0].url, timeout=5) as image:
+            self.assertTrue(image.read().startswith(b"\x89PNG"))
+
+    def test_auth_and_validation(self):
+        wrong = self.api.with_options(api_key="invalid")
+        with self.assertRaises(openai.AuthenticationError):
+            wrong.chat.completions.create(model="test-model", messages=[])
+        with self.assertRaises(openai.AuthenticationError):
+            wrong.images.generate(prompt="render", stream=True)
+        with self.assertRaises(openai.BadRequestError):
+            self.api.images.generate(prompt="render", stream=True, response_format="url")
+        with self.assertRaises(openai.BadRequestError):
+            self.api.chat.completions.create(model="test-model", messages=[])
+
+    def test_chat(self):
+        messages = [{"role": "user", "content": "render"}]
+        result = self.api.chat.completions.create(model="test-model", messages=messages)
+        choice = result.choices[0]
+        self.assertEqual(choice.finish_reason, "stop")
+        self.assertEqual(choice.message.role, "assistant")
+        url = choice.message.content.split("](")[1][:-1]
+        with urlopen(url, timeout=5) as image:
+            self.assertTrue(image.read().startswith(b"\x89PNG"))
+        chunks = list(self.api.chat.completions.create(
+            model="test-model", messages=messages, stream=True))
+        self.assertEqual(chunks[0].choices[0].delta.role, "assistant")
+        self.assertIn("/v1/images/files/", chunks[1].choices[0].delta.content)
+        self.assertEqual(chunks[-1].choices[0].finish_reason, "stop")
+        self.assertEqual(len({chunk.id for chunk in chunks}), 1)
+
+    def test_chat_image(self):
+        url = "data:image/png;base64," + base64.b64encode(png(255)).decode()
+        messages = [{"role": "user", "content": [
+            {"type": "text", "text": "edit"},
+            {"type": "image_url", "image_url": {"url": url}}]}]
+        result = self.api.chat.completions.create(model="test-model", messages=messages)
+        with urlopen(result.choices[0].message.content.split("](")[1][:-1], timeout=5) as image:
+            item = json.load(image)
+        self.assertEqual(base64.b64decode(item["image"]), png(255))
+
     def test_errors(self):
-        for field, value in [("n", 11), ("n", 1.5), ("stream", True),
-                             ("response_format", "url"), ("output_format", "webp")]:
+        for field, value in [("n", 11), ("n", 1.5), ("partial_images", 4),
+                             ("response_format", "raw"), ("output_format", "webp")]:
             with self.subTest(field=field), self.assertRaises(openai.BadRequestError) as err:
                 self.api.images.generate(prompt="test", extra_body={field: value})
             self.assertEqual(err.exception.param, field)
