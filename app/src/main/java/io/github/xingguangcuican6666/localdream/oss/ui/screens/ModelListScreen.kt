@@ -99,6 +99,7 @@ import io.github.xingguangcuican6666.localdream.oss.utils.TempCleaner
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
 import java.io.OutputStream
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -3605,8 +3606,9 @@ internal fun CustomDitModelDialog(
     )
     val required = requiredDitRoles(ditKind)
     val missing = required.filter { it !in files }
-    val isIdReserved = modelName.isNotBlank() &&
-        ModelRepository.isReservedModelId(modelName.replace(" ", ""), ModelStorage.ignoresCase(context))
+    val nameError = if (modelName.isBlank()) null else ditModelNameError(
+        Model.getModelsDir(context), modelName.replace(" ", ""), ModelStorage.ignoresCase(context),
+    )
 
     fun adopt(role: String, uri: Uri) {
         files = files + (role to uri)
@@ -3739,9 +3741,9 @@ internal fun CustomDitModelDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.custom_model_name_hint)) },
-                    isError = isIdReserved,
-                    supportingText = if (isIdReserved) {
-                        { Text(stringResource(R.string.custom_model_id_reserved)) }
+                    isError = nameError != null,
+                    supportingText = if (nameError != null) {
+                        { Text(stringResource(nameError)) }
                     } else {
                         null
                     },
@@ -3881,7 +3883,7 @@ internal fun CustomDitModelDialog(
                         )
                     }
                 },
-                enabled = modelName.isNotBlank() && !isIdReserved &&
+                enabled = modelName.isNotBlank() && nameError == null &&
                     (missing.isEmpty() || zipUri != null) &&
                     (folderUri != null || zipUri != null) && deviceSupported,
             ) {
@@ -3915,7 +3917,7 @@ internal suspend fun importDitModel(
 ) = withContext(Dispatchers.IO) {
     val modelId = request.modelName.replace(" ", "")
     val modelsDir = Model.getModelsDir(context)
-    val modelDir = File(modelsDir, modelId)
+    var staging: File? = null
     try {
         withContext(Dispatchers.Main) {
             onStart()
@@ -3925,9 +3927,12 @@ internal suspend fun importDitModel(
         val marker = ditMarkerFileName(request.ditKind)
         if (marker.isEmpty()) throw IllegalArgumentException("unknown DiT kind ${request.ditKind}")
 
-        modelsDir.mkdirs()
-        if (modelDir.exists()) modelDir.deleteRecursively()
-        modelDir.mkdirs()
+        ditModelNameError(modelsDir, modelId, ModelStorage.ignoresCase(context))?.let {
+            throw IllegalArgumentException(context.getString(it))
+        }
+        val scratch = ModelStorage.tempDownloadsDir(context).apply { mkdirs() }
+        val modelDir = Files.createTempDirectory(scratch.toPath(), "dit-").toFile()
+        staging = modelDir
 
         // Stage plain files first: a zip's own entry names are not trusted to
         // map to engine file names, but anything already sitting in a folder is.
@@ -4035,18 +4040,20 @@ internal suspend fun importDitModel(
             }
         }
 
-        File(modelDir, marker).createNewFile()
+        Files.createFile(File(modelDir, marker).toPath())
+        Files.move(modelDir.toPath(), File(modelsDir, modelId).toPath())
+        staging = null
         onByteProgress(copied.get(), maxOf(total, copied.get()), 1f)
 
         withContext(Dispatchers.Main) {
             onSuccess()
         }
     } catch (e: CancellationException) {
-        modelDir.deleteRecursively()
+        staging?.deleteRecursively()
         throw e
     } catch (e: Exception) {
         Log.e("DitImport", "DiT import failed", e)
-        modelDir.deleteRecursively()
+        staging?.deleteRecursively()
         withContext(Dispatchers.Main) {
             onError(e.message ?: context.getString(R.string.unknown_error))
         }
