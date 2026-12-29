@@ -12,7 +12,7 @@
     <string name="listen_on_all_addresses">LAN からのアクセスを許可</string>
     <string name="listen_on_all_addresses_hint">同じネットワーク上の他のデバイスからバックエンド（ポート 8081）にアクセスできるようにします。オフの場合はローカルのみ。</string>
     <string name="openai_compat_api">OpenAI 互換 API</string>
-    <string name="openai_compat_api_hint">既存のバックエンド API を残したまま、`/v1/images/generations` と `/v1/images/edits` を公開します。</string>
+    <string name="openai_compat_api_hint">http://127.0.0.1:8081/v1 で使用中のモデルの確認、画像生成と編集ができます。</string>
     <string name="openai_api_key">OpenAI API キー</string>
     <string name="openai_api_key_hint">任意です。空欄なら認証不要、設定すると OpenAI 互換ルートで `Authorization: Bearer &lt;key&gt;` が必須になります。</string>
     <string name="listen_on_all_addresses_blocked">現在はこの端末からのみアクセスできます。「付近のデバイス」を許可すると、LAN アクセスが再開されます。</string>

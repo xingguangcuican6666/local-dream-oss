@@ -12,7 +12,7 @@
     <string name="listen_on_all_addresses">允许局域网访问</string>
     <string name="listen_on_all_addresses_hint">允许同一网络下的其他设备访问后端（端口 8081）。关闭则只接受本机访问。</string>
     <string name="openai_compat_api">OpenAI 兼容 API</string>
-    <string name="openai_compat_api_hint">在保留现有后端接口的同时，额外开放 `/v1/images/generations` 和 `/v1/images/edits`。</string>
+    <string name="openai_compat_api_hint">服务地址为 http://127.0.0.1:8081/v1，支持查询当前模型、生成和编辑图片。</string>
     <string name="openai_api_key">OpenAI API Key</string>
     <string name="openai_api_key_hint">可选。留空则无需认证；填写后，OpenAI 兼容路由需要携带 `Authorization: Bearer &lt;key&gt;`。</string>
     <string name="listen_on_all_addresses_blocked">目前仅限本机访问。允许访问「附近的设备」后将恢复局域网访问。</string>

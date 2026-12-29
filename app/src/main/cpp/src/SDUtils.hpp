@@ -13,98 +13,15 @@
 #include <unordered_map>
 #include <vector>
 
-#define STB_IMAGE_IMPLEMENTATION
-#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "ImageCodec.hpp"
+
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
 
 #include <MNN/MNNDefine.h>
 
 #include <MNN/Interpreter.hpp>
 
-#include "stb_image.h"
 #include "stb_image_resize2.h"
-#include "stb_image_write.h"
-
-struct GenerationResult {
-  std::vector<uint8_t> image_data;
-  int width;
-  int height;
-  int channels;
-  int generation_time_ms;
-  int first_step_time_ms;
-};
-
-inline std::string base64_encode(const std::string &in) {
-  static const auto lookup =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  std::string out;
-  out.reserve(in.size());
-  auto val = 0;
-  auto valb = -6;
-  for (auto c : in) {
-    val = (val << 8) + static_cast<uint8_t>(c);
-    valb += 8;
-    while (valb >= 0) {
-      out.push_back(lookup[(val >> valb) & 0x3F]);
-      valb -= 6;
-    }
-  }
-  if (valb > -6) {
-    out.push_back(lookup[((val << 8) >> (valb + 8)) & 0x3F]);
-  }
-  while (out.size() % 4) {
-    out.push_back('=');
-  }
-  return out;
-}
-inline std::string base64_decode(const std::string &in) {
-  static const std::string base64_chars =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  static std::array<int, 256> lookup;
-  static bool initialized = false;
-
-  if (!initialized) {
-    lookup.fill(-1);
-    for (int i = 0; i < 64; i++) {
-      lookup[static_cast<unsigned char>(base64_chars[i])] = i;
-    }
-    initialized = true;
-  }
-
-  size_t in_len = in.size();
-  if (in_len % 4 != 0) {
-    throw std::runtime_error("Invalid base64 length");
-  }
-
-  size_t out_len = in_len / 4 * 3;
-  if (in_len > 0 && in[in_len - 1] == '=') out_len--;
-  if (in_len > 1 && in[in_len - 2] == '=') out_len--;
-
-  std::string out;
-  out.reserve(out_len);
-
-  int val = 0, valb = -8;
-  for (char c : in) {
-    if (c == '=') {
-      continue;
-    }
-
-    int idx = lookup[static_cast<unsigned char>(c)];
-    if (idx == -1) {
-      continue;
-    }
-
-    val = (val << 6) + idx;
-    valb += 6;
-
-    if (valb >= 0) {
-      out.push_back(static_cast<char>((val >> valb) & 0xFF));
-      valb -= 8;
-    }
-  }
-
-  return out;
-}
 
 inline unsigned hashSeed(unsigned long long seed) {
   seed = ((seed >> 16) ^ seed) * 0x45d9f3b;
@@ -384,41 +301,6 @@ inline void PrintEncodeResult(const std::vector<int> &ids) {
     std::cout << ids[i];
   }
   std::cout << "]" << std::endl;
-}
-
-// Encodes an interleaved RGB/RGBA byte array into PNG format.
-inline std::vector<uint8_t> encodePNG(const std::vector<uint8_t> &image_data,
-                                      int width, int height,
-                                      int channels = 3) {
-  std::vector<uint8_t> png_buffer;
-
-  stbi_write_png_to_func(
-      [](void *context, void *data, int size) {
-        auto &buffer = *static_cast<std::vector<uint8_t> *>(context);
-        buffer.insert(buffer.end(), static_cast<uint8_t *>(data),
-                      static_cast<uint8_t *>(data) + size);
-      },
-      &png_buffer, width, height, channels, image_data.data(), width * channels);
-
-  return png_buffer;
-}
-
-// Encodes an interleaved RGB/RGBA byte array into JPEG format. stb ignores
-// alpha for four-channel input, while still respecting the RGBA stride.
-inline std::vector<uint8_t> encodeJPEG(const std::vector<uint8_t> &image_data,
-                                       int width, int height,
-                                       int quality = 95, int channels = 3) {
-  std::vector<uint8_t> jpeg_buffer;
-
-  stbi_write_jpg_to_func(
-      [](void *context, void *data, int size) {
-        auto &buffer = *static_cast<std::vector<uint8_t> *>(context);
-        buffer.insert(buffer.end(), static_cast<uint8_t *>(data),
-                      static_cast<uint8_t *>(data) + size);
-      },
-      &jpeg_buffer, width, height, channels, image_data.data(), quality);
-
-  return jpeg_buffer;
 }
 
 // Decodes a PNG byte array to RGB

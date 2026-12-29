@@ -512,23 +512,6 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
   }
 }
 
-// Encodes the final image per the requested wire format and wraps it base64.
-static std::string encodeResultImage(const GenerationResult &result,
-                                     const std::string &format) {
-  if (format == "jpeg") {
-    auto jpeg = encodeJPEG(result.image_data, result.width, result.height, 95,
-                           result.channels);
-    return base64_encode(std::string(jpeg.begin(), jpeg.end()));
-  }
-  if (format == "png") {
-    auto png = encodePNG(result.image_data, result.width, result.height,
-                         result.channels);
-    return base64_encode(std::string(png.begin(), png.end()));
-  }
-  return base64_encode(
-      std::string(result.image_data.begin(), result.image_data.end()));
-}
-
 // Serializes accelerator work. Besides sharing pipeline state, DiT generation
 // and QNN upscaling must not compete for HTP memory in the same process.
 static std::mutex g_generation_mutex;
@@ -660,10 +643,13 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
       pipeline->supportsImg2Img(),
       opts.api_key,
       std::filesystem::path(opts.model_dir).filename().string(),
+      pipeline->supportsReferenceEditing(),
   };
 
   auto handle_openai_request =
-      [pipeline](const OpenAiPreparedRequest &prepared, httplib::Response &res) {
+      [pipeline, model = route_opts.active_model](
+          const OpenAiPreparedRequest &prepared, httplib::Response &res) {
+        int width = 0, height = 0;
         std::vector<std::string> images_b64;
         images_b64.reserve(prepared.items.size());
         for (const auto &item_json : prepared.items) {
@@ -676,67 +662,18 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
               [](int, int, const std::string &) {
                 // OpenAI-compatible routes return only the final image.
               });
-          images_b64.push_back(encodeResultImage(result, "png"));
+          width = result.width;
+          height = result.height;
+          images_b64.push_back(encodeResultImage(
+              result, req.output_format, item_json.value("output_compression", 95)));
         }
         res.status = 200;
-        res.set_content(buildOpenAiImagesResponse(images_b64).dump(),
-                        "application/json");
+        auto response = buildOpenAiImagesResponse(
+            images_b64, model, prepared.items.front().at("output_format"), width, height);
+        res.set_content(response.dump(), "application/json");
       };
 
-  svr.Post("/v1/images/generations",
-           [route_opts, handle_openai_request](const httplib::Request &request,
-                                               httplib::Response &res) {
-             try {
-               requireOpenAiAuthorization(request, route_opts);
-               auto json = nlohmann::json::parse(request.body);
-               auto prepared = parseOpenAiGenerationRequest(json, route_opts);
-               handle_openai_request(prepared, res);
-             } catch (const OpenAiHttpError &e) {
-               setOpenAiError(res, e.status, e.what(), e.type, e.param);
-             } catch (const nlohmann::json::parse_error &e) {
-               setOpenAiError(res, 400,
-                              "Invalid JSON: " + std::string(e.what()),
-                              "invalid_request_error");
-             } catch (const nlohmann::json::exception &e) {
-               setOpenAiError(res, 400,
-                              "Invalid request field type: " +
-                                  std::string(e.what()),
-                              "invalid_request_error");
-             } catch (const std::invalid_argument &e) {
-               setOpenAiError(res, 400,
-                              "Invalid Arg: " + std::string(e.what()),
-                              "invalid_request_error");
-             } catch (const std::exception &e) {
-               setOpenAiError(res, 500,
-                              "Server Err: " + std::string(e.what()),
-                              "server_error");
-             }
-           });
-
-  svr.Post("/v1/images/edits",
-           [route_opts, handle_openai_request](const httplib::Request &request,
-                                               httplib::Response &res) {
-             try {
-               requireOpenAiAuthorization(request, route_opts);
-               auto prepared = parseOpenAiEditRequest(request, route_opts);
-               handle_openai_request(prepared, res);
-             } catch (const OpenAiHttpError &e) {
-               setOpenAiError(res, e.status, e.what(), e.type, e.param);
-             } catch (const nlohmann::json::exception &e) {
-               setOpenAiError(res, 400,
-                              "Invalid request field type: " +
-                                  std::string(e.what()),
-                              "invalid_request_error");
-             } catch (const std::invalid_argument &e) {
-               setOpenAiError(res, 400,
-                              "Invalid Arg: " + std::string(e.what()),
-                              "invalid_request_error");
-             } catch (const std::exception &e) {
-               setOpenAiError(res, 500,
-                              "Server Err: " + std::string(e.what()),
-                              "server_error");
-             }
-           });
+  registerOpenAiRoutes(svr, route_opts, handle_openai_request);
 }
 
 // Binary protocol upscale endpoint - optimized for performance.

@@ -12,7 +12,7 @@
     <string name="listen_on_all_addresses">Allow LAN access</string>
     <string name="listen_on_all_addresses_hint">Let other devices on the same network reach the backend (port 8081). Off = local only.</string>
     <string name="openai_compat_api">OpenAI-compatible API</string>
-    <string name="openai_compat_api_hint">Expose `/v1/images/generations` and `/v1/images/edits` alongside the existing backend API.</string>
+    <string name="openai_compat_api_hint">List the active model, generate and edit images at http://127.0.0.1:8081/v1.</string>
     <string name="openai_api_key">OpenAI API key</string>
     <string name="openai_api_key_hint">Optional. Leave blank for anonymous access, or set a key to require `Authorization: Bearer &lt;key&gt;` on the OpenAI-compatible routes.</string>
     <string name="listen_on_all_addresses_blocked">Local access only. Allow Nearby devices to restore LAN access.</string>

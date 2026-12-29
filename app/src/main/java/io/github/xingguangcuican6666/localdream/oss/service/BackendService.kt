@@ -168,6 +168,8 @@ class BackendService : Service() {
         val width: Int,
         val height: Int,
         val listenOnAll: Boolean,
+        val openAiApiEnabled: Boolean,
+        val openAiApiKey: String,
     )
 
     override fun onCreate() {
@@ -232,14 +234,18 @@ class BackendService : Service() {
         // persisted flag: a crash can never leave a stale "expose the port"
         // bit behind, and a config-equality check below forces a restart when
         // the bind address requirement changes.
-        val listenOnAllRequested = getSharedPreferences("app_prefs", MODE_PRIVATE)
-            .getBoolean("listen_on_all_addresses", false) ||
+        val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        val listenOnAllRequested = preferences.getBoolean("listen_on_all_addresses", false) ||
             RemoteHostService.isRunning.value
         val listenOnAll = listenOnAllRequested && LocalNetworkPermission.isGranted(this)
         if (listenOnAllRequested && !listenOnAll) {
             Log.w(TAG, "LAN listen requested without permission; binding localhost only")
         }
-        return BackendConfig(modelId, backendType, width, height, listenOnAll)
+        return BackendConfig(
+            modelId, backendType, width, height, listenOnAll,
+            preferences.getBoolean("enable_openai_api", true),
+            preferences.getString("openai_api_key", "")?.trim().orEmpty(),
+        )
     }
 
     // Declares the desired backend and converges to it. Cancels any pending
@@ -503,8 +509,8 @@ class BackendService : Service() {
             // reconcile() restarts the process when the bind address
             // requirement changes instead of reusing a mismatched one.
             val listenOnAll = config.listenOnAll
-            val openAiApiEnabled = preferences.getBoolean("enable_openai_api", true)
-            val openAiApiKey = preferences.getString("openai_api_key", "")?.trim().orEmpty()
+            val openAiApiEnabled = config.openAiApiEnabled
+            val openAiApiKey = config.openAiApiKey
 
             val command = if (backendType == BACKEND_TYPE_UPSCALER) {
                 // Same invocation as the standalone upscale screen's private
@@ -671,7 +677,10 @@ class BackendService : Service() {
                 Log.i(TAG, "DiT engine: ADSP_LIBRARY_PATH=$dspPath")
             }
 
-            Log.d(TAG, "COMMAND: ${command.joinToString(" ")}")
+            val loggedCommand = command.mapIndexed { index, arg ->
+                if (command.getOrNull(index - 1) == "--api_key") "[redacted]" else arg
+            }
+            Log.d(TAG, "COMMAND: ${loggedCommand.joinToString(" ")}")
             Log.d(TAG, "DIR: $runtimeDir")
             Log.d(TAG, "LD_LIBRARY_PATH=${env["LD_LIBRARY_PATH"]}")
             Log.d(TAG, "DSP_LIBRARY_PATH=${env["DSP_LIBRARY_PATH"]}")
