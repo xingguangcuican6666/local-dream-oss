@@ -1,0 +1,28 @@
+--- a/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -1769,12 +1769,19 @@
+ static bool ggml_backend_hexagon_buffer_cpy_tensor(ggml_backend_buffer_t      buffer,
+                                                    const struct ggml_tensor * src,
+                                                    struct ggml_tensor *       dst) {
+-    // we might optimize this later, for now take the slow path (ie get/set_tensor)
+-    return false;
+-
+-    GGML_UNUSED(buffer);
+-    GGML_UNUSED(src);
+-    GGML_UNUSED(dst);
++    // These shared F32 activations already use the same layout on the
++    // host and DSP. Avoid the temporary allocation and two-copy fallback.
++    if (!src->buffer || dst->buffer != buffer || src->view_src || dst->view_src ||
++        src->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 ||
++        !ggml_is_contiguous(src) || !ggml_is_contiguous(dst) ||
++        !ggml_are_same_shape(src, dst) || !src->data || !dst->data ||
++        ggml_backend_buffer_get_type(src->buffer) != ggml_backend_buffer_get_type(buffer) ||
++        ggml_backend_buffer_get_usage(src->buffer) == GGML_BACKEND_BUFFER_USAGE_WEIGHTS ||
++        ggml_backend_buffer_get_usage(buffer) == GGML_BACKEND_BUFFER_USAGE_WEIGHTS) {
++        return false;
++    }
++    memmove(dst->data, src->data, ggml_nbytes(src));
++    return true;
+ }
+
+ static void ggml_backend_hexagon_buffer_set_tensor_2d(ggml_backend_buffer_t buffer,

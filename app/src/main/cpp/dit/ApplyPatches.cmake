@@ -69,3 +69,7 @@ apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-segment-uses.p
 
 # Use native packed CPU matmul when HTP lacks a text projection kernel.
 apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-cpu-projections.patch" "${SDCPP_DIR}")
+
+# Avoid host staging and recycle consumed HTP activations between graph cuts.
+apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/ggml-hexagon-activation-copy.patch" "${SDCPP_DIR}/ggml")
+apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-cut-reuse.patch" "${SDCPP_DIR}")
