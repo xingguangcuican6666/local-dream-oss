@@ -170,7 +170,15 @@ class BackgroundGenerationService : Service() {
             return START_NOT_STICKY
         }
 
-        val image = if (ultrafix) {
+        val image = if (intent.getBooleanExtra("studio_image", false)) {
+            val source = runCatching { File(filesDir, "studio_image.txt").readText() }.getOrNull()
+            if (source.isNullOrEmpty()) {
+                updateState(GenerationState.Error(getString(R.string.studio_bad_image)))
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            source
+        } else if (ultrafix) {
             try {
                 val ultrafixFile = File(applicationContext.filesDir, "ultrafix.txt")
                 if (ultrafixFile.exists()) {

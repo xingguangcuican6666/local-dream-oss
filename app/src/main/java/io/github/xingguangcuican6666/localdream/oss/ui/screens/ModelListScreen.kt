@@ -283,8 +283,10 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     var renameTarget by remember { mutableStateOf<Model?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollBehavior =
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    var library by rememberSaveable { mutableStateOf(false) }
+    val studio = androidx.lifecycle.viewmodel.compose.viewModel<StudioState>()
+    BackHandler(library && !isSelectionMode) { library = false }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var showFileManagerDialog by remember { mutableStateOf(false) }
@@ -892,372 +894,445 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
         }
     }
 
-    Scaffold(
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Local Dream✨",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (isSelectionMode) {
-                                pluralStringResource(
-                                    R.plurals.selected_items,
-                                    selectedModels.size,
-                                    selectedModels.size,
-                                )
-                            } else {
-                                stringResource(R.string.available_models)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (isSelectionMode) {
-                        IconButton(onClick = {
-                            isSelectionMode = false
-                            selectedModels = emptySet()
-                        }) {
-                            Icon(Icons.Default.Close, stringResource(R.string.cancel))
+    val chatsDrawer = rememberDrawerState(DrawerValue.Closed)
+    val canReturn = !library && !showSettingsDialog && !chatsDrawer.isOpen && studio.canGoBack
+    var confirmCancel by remember { mutableStateOf(false) }
+    BackHandler(canReturn || studio.running) {
+        if (studio.running) confirmCancel = true else studio.back()
+    }
+    if (confirmCancel && studio.running) {
+        ModelRunConfirmDialog(
+            title = stringResource(R.string.generating),
+            text = stringResource(R.string.studio_stop_question),
+            onConfirm = {
+                confirmCancel = false
+                studio.cancel()
+            },
+            onDismiss = { confirmCancel = false },
+        )
+    }
+    LaunchedEffect(studio.running) { if (!studio.running) confirmCancel = false }
+    StudioDrawer(studio, chatsDrawer, !library && !studio.running && !studio.loading) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        val title = when {
+                            isSelectionMode -> pluralStringResource(R.plurals.selected_items, selectedModels.size, selectedModels.size)
+                            library -> stringResource(R.string.available_models)
+                            studio.gallery -> stringResource(R.string.studio_gallery)
+                            else -> studio.currentChat?.title ?: stringResource(R.string.studio_new)
                         }
-                    }
-                },
-                actions = {
-                    if (isSelectionMode) {
-                        if (selectedModels.isNotEmpty()) {
-                            // Left to right: pin, rename (single custom only), delete.
-                            val allPinned = selectedModels.all { it.id in pinnedIds }
-                            IconButton(onClick = {
-                                val ids = selectedModels.map { it.id }
-                                if (allPinned) {
-                                    PinnedModels.unpin(context, ids)
-                                } else {
-                                    PinnedModels.pin(context, ids)
+                        StudioSwap(title) {
+                            Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                        }
+                    },
+                    navigationIcon = {
+                        if (!library) {
+                            Row {
+                                if (studio.canGoBack) {
+                                    IconButton(studio::back, enabled = !studio.running && !studio.loading) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                                    }
                                 }
-                                pinnedIds = PinnedModels.get(context)
+                                IconButton({ scope.launch { chatsDrawer.open() } }, enabled = !studio.running && !studio.loading) {
+                                    Icon(Icons.Default.Menu, stringResource(R.string.studio_chats))
+                                }
+                            }
+                        }
+                        if (library && !isSelectionMode) {
+                            IconButton(onClick = { library = false }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.studio_title))
+                            }
+                        }
+                        if (isSelectionMode) {
+                            IconButton(onClick = {
                                 isSelectionMode = false
                                 selectedModels = emptySet()
                             }) {
-                                Icon(
-                                    imageVector = if (allPinned) {
-                                        Icons.Default.PushPin
-                                    } else {
-                                        Icons.Outlined.PushPin
-                                    },
-                                    contentDescription = stringResource(
-                                        if (allPinned) {
-                                            R.string.unpin_from_top
-                                        } else {
-                                            R.string.pin_to_top
-                                        },
-                                    ),
-                                )
+                                Icon(Icons.Default.Close, stringResource(R.string.cancel))
                             }
-
-                            val singleSelected = selectedModels.singleOrNull()
-                            if (singleSelected != null && singleSelected.isCustom) {
-                                IconButton(onClick = { renameTarget = singleSelected }) {
-                                    Icon(Icons.Default.Edit, stringResource(R.string.rename))
+                        }
+                    },
+                    actions = {
+                        if (!isSelectionMode) {
+                            if (!library) {
+                                IconButton(enabled = !studio.running, onClick = { library = true }) {
+                                    Icon(Icons.Default.Layers, stringResource(R.string.available_models))
                                 }
                             }
-
-                            IconButton(onClick = { showDeleteConfirm = true }) {
-                                Icon(Icons.Default.Delete, stringResource(R.string.delete))
-                            }
-                        }
-                    } else {
-                        // A single overflow menu keeps the collapsed large top
-                        // bar's title from being squeezed by multiple action
-                        // icons competing for width.
-                        var menuExpanded by remember { mutableStateOf(false) }
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_options),
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.help)) },
-                                leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Filled.Help, contentDescription = null)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    showHelpDialog = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.history_tab)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.History, contentDescription = null)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    navController.navigate(Screen.History.route)
-                                },
-                            )
-                            // In connected-device mode the standalone upscale
-                            // page runs on the host's NPU, so it is offered
-                            // when the host has an upscaler installed; locally
-                            // it needs this device's Qualcomm NPU.
-                            val showUpscaleEntry = if (remoteActive) {
-                                !permissionRequired && remoteRepository.upscalerPaths.isNotEmpty()
+                            if (library) {
+                                IconButton(onClick = { navController.navigate(Screen.History.route) }) {
+                                    Icon(Icons.Default.History, stringResource(R.string.history_tab))
+                                }
                             } else {
-                                Model.isQualcommDevice()
+                                IconButton(enabled = !studio.running && !studio.loading, onClick = { studio.browse(!studio.gallery) }) {
+                                    StudioSwap(studio.gallery) { gallery ->
+                                        if (gallery) {
+                                            Icon(Icons.Default.ChatBubbleOutline, stringResource(R.string.studio_return_chat))
+                                        } else {
+                                            Icon(Icons.Default.PhotoLibrary, stringResource(R.string.studio_gallery))
+                                        }
+                                    }
+                                }
                             }
-                            if (showUpscaleEntry) {
+                        }
+                        if (isSelectionMode) {
+                            if (selectedModels.isNotEmpty()) {
+                                // Left to right: pin, rename (single custom only), delete.
+                                val allPinned = selectedModels.all { it.id in pinnedIds }
+                                IconButton(onClick = {
+                                    val ids = selectedModels.map { it.id }
+                                    if (allPinned) {
+                                        PinnedModels.unpin(context, ids)
+                                    } else {
+                                        PinnedModels.pin(context, ids)
+                                    }
+                                    pinnedIds = PinnedModels.get(context)
+                                    isSelectionMode = false
+                                    selectedModels = emptySet()
+                                }) {
+                                    Icon(
+                                        imageVector = if (allPinned) {
+                                            Icons.Default.PushPin
+                                        } else {
+                                            Icons.Outlined.PushPin
+                                        },
+                                        contentDescription = stringResource(
+                                            if (allPinned) {
+                                                R.string.unpin_from_top
+                                            } else {
+                                                R.string.pin_to_top
+                                            },
+                                        ),
+                                    )
+                                }
+
+                                val singleSelected = selectedModels.singleOrNull()
+                                if (singleSelected != null && singleSelected.isCustom) {
+                                    IconButton(onClick = { renameTarget = singleSelected }) {
+                                        Icon(Icons.Default.Edit, stringResource(R.string.rename))
+                                    }
+                                }
+
+                                IconButton(onClick = { showDeleteConfirm = true }) {
+                                    Icon(Icons.Default.Delete, stringResource(R.string.delete))
+                                }
+                            }
+                        } else {
+                            // A single overflow menu keeps the collapsed large top
+                            // bar's title from being squeezed by multiple action
+                            // icons competing for width.
+                            var menuExpanded by remember { mutableStateOf(false) }
+                            IconButton(enabled = !studio.running, onClick = { menuExpanded = true }) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_options),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.image_upscale)) },
+                                    text = { Text(stringResource(R.string.help)) },
                                     leadingIcon = {
-                                        Icon(Icons.Default.AutoFixHigh, contentDescription = null)
+                                        Icon(Icons.AutoMirrored.Filled.Help, contentDescription = null)
                                     },
                                     onClick = {
                                         menuExpanded = false
-                                        navController.navigate(Screen.Upscale.route)
+                                        showHelpDialog = true
+                                    },
+                                )
+                                if (!library) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.history_tab)) },
+                                        leadingIcon = { Icon(Icons.Default.History, null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            navController.navigate(Screen.History.route)
+                                        },
+                                    )
+                                }
+                                // In connected-device mode the standalone upscale
+                                // page runs on the host's NPU, so it is offered
+                                // when the host has an upscaler installed; locally
+                                // it needs this device's Qualcomm NPU.
+                                val showUpscaleEntry = if (remoteActive) {
+                                    !permissionRequired && remoteRepository.upscalerPaths.isNotEmpty()
+                                } else {
+                                    Model.isQualcommDevice()
+                                }
+                                if (showUpscaleEntry) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.image_upscale)) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.AutoFixHigh, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            navController.navigate(Screen.Upscale.route)
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.remote_link)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Devices, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        navController.navigate(Screen.RemoteLink.route)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Settings, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        showSettingsDialog = true
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.remote_link)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Devices, contentDescription = null)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    navController.navigate(Screen.RemoteLink.route)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Settings, contentDescription = null)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    showSettingsDialog = true
-                                },
-                            )
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { paddingValues ->
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-        ) {
-            if (remoteActive) {
-                RemoteModeBanner(
-                    deviceName = remoteRepository.connection?.deviceName ?: "",
-                    online = remoteRepository.online && !permissionRequired,
-                    permissionRequired = permissionRequired,
-                    onOpenSettings = openSettings,
-                    refreshing = remoteRepository.refreshing,
-                    onRefresh = { scope.launch { remoteRepository.refresh() } },
-                    onDisconnect = { remoteRepository.disconnect() },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    },
+                    scrollBehavior = scrollBehavior,
                 )
-            }
-            PrimaryTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                modifier = Modifier.fillMaxWidth(),
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { paddingValues ->
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .consumeWindowInsets(paddingValues)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
-                tabTitles.forEachIndexed { index, title ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage(index)
-                            }
-                        },
-                        text = {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                        },
+                AnimatedVisibility(visible = remoteActive && !studio.running) {
+                    RemoteModeBanner(
+                        deviceName = remoteRepository.connection?.deviceName ?: "",
+                        online = remoteRepository.online && !permissionRequired,
+                        permissionRequired = permissionRequired,
+                        onOpenSettings = openSettings,
+                        refreshing = remoteRepository.refreshing,
+                        onRefresh = { scope.launch { remoteRepository.refresh() } },
+                        onDisconnect = { remoteRepository.disconnect() },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
-            }
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f),
-            ) { page ->
-                val models = when (page) {
-                    0 -> cpuModels
-                    1 -> npuModels
-                    else -> ditModels
-                }
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (page == 0 && !remoteActive) {
-                        item {
-                            AddCustomModelButton(
-                                onClick = { showCustomModelDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-
-                    if (page == 1 && !remoteActive) {
-                        item {
-                            AddModelOutlinedCard(
-                                label = stringResource(R.string.add_custom_npu_model),
-                                accent = true,
-                                onClick = { showCustomNpuModelDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-
-                    if (page == 2 && !remoteActive && DitEngine.isSupportedDevice()) {
-                        item {
-                            AddModelOutlinedCard(
-                                label = stringResource(R.string.add_custom_dit_model),
-                                accent = true,
-                                onClick = { showCustomDitModelDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-
-                    items(
-                        items = models,
-                        key = { model -> model.id },
-                    ) { model ->
-                        ModelCard(
-                            model = model,
-                            modifier = Modifier.animateItem(
-                                fadeInSpec = tween(Motion.DurationMedium),
-                                fadeOutSpec = tween(Motion.DurationMedium),
-                                placementSpec = Motion.springExpressiveSpatial(),
-                            ),
-                            isSelected = selectedModels.contains(model),
-                            isSelectionMode = isSelectionMode,
-                            isPinned = model.id in pinnedIds,
-                            onClick = {
-                                if (remoteActive) {
-                                    // The model runs on the host device, so this
-                                    // device's SoC support is irrelevant; just
-                                    // require the host to be reachable.
-                                    if (remoteRepository.online) {
-                                        navController.navigate(
-                                            Screen.ModelRun.createRoute(model.id, remote = true),
-                                        )
-                                    } else {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(msgRemoteOffline)
-                                        }
-                                    }
-                                    return@ModelCard
-                                }
-                                if (!Model.isDeviceSupported() && !model.runOnCpu && !model.isCustom) {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(msgUnsupportNpu)
-                                    }
-                                    return@ModelCard
-                                }
-                                if (isSelectionMode) {
-                                    if (model.isDownloaded) {
-                                        selectedModels = if (selectedModels.contains(model)) {
-                                            selectedModels - model
-                                        } else {
-                                            selectedModels + model
-                                        }
-
-                                        if (selectedModels.isEmpty()) {
-                                            isSelectionMode = false
-                                        }
-                                    }
-                                } else {
-                                    if (!model.isDownloaded) {
-                                        showDownloadConfirm = model
-                                    } else {
-                                        navController.navigate(Screen.ModelRun.createRoute(model.id))
-                                    }
-                                }
+                StudioPage(library, Modifier.weight(1f), forward = { it }) { showLibrary ->
+                    if (!showLibrary) {
+                        Studio(
+                            studio,
+                            (cpuModels + npuModels + ditModels).filter {
+                                remoteActive || (it.isDownloaded && (it.runOnCpu || it.isCustom || Model.isDeviceSupported()))
                             },
-                            onLongClick = {
-                                // Selection mode drives local file management
-                                // (pin/rename/delete); none of it applies to
-                                // the host's models.
-                                if (!remoteActive && model.isDownloaded && !isSelectionMode) {
-                                    isSelectionMode = true
-                                    selectedModels = setOf(model)
+                            remoteActive,
+                            onLibrary = { library = true },
+                        ) { model ->
+                            if (remoteActive && !remoteRepository.online) {
+                                scope.launch { snackbarHostState.showSnackbar(msgRemoteOffline) }
+                            } else {
+                                val canEdit = if (remoteActive) remoteRepository.useImg2img else preferences.getBoolean("use_img2img", true)
+                                if (studio.reference != null && !canEdit) {
+                                    studio.error = -3
+                                    return@Studio
                                 }
-                            },
-                        )
-                    }
-
-                    if (models.isEmpty() && modelRepository.isLoaded) {
-                        item {
-                            var visible by remember { mutableStateOf(false) }
-                            LaunchedEffect(Unit) { visible = true }
-                            AnimatedVisibility(
-                                visible = visible,
-                                enter = fadeIn(animationSpec = Motion.Fade) + expandVertically(),
+                                studio.generateOnDevice(model, remoteActive, canEdit)
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            PrimaryTabRow(
+                                selectedTabIndex = pagerState.currentPage,
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                tabTitles.forEachIndexed { index, title ->
+                                    Tab(
+                                        selected = pagerState.currentPage == index,
+                                        onClick = {
+                                            scope.launch {
+                                                pagerState.animateScrollToPage(index)
+                                            }
+                                        },
+                                        text = {
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.weight(1f),
+                            ) { page ->
+                                val models = when (page) {
+                                    0 -> cpuModels
+                                    1 -> npuModels
+                                    else -> ditModels
+                                }
+
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.SearchOff,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(48.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = when (page) {
-                                            0 -> stringResource(R.string.no_cpu_models)
-                                            1 -> stringResource(R.string.no_npu_models)
-                                            else -> stringResource(R.string.no_dit_models)
-                                        },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        textAlign = TextAlign.Center,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    if (page == 0 && !remoteActive) {
+                                        item {
+                                            AddCustomModelButton(
+                                                onClick = { showCustomModelDialog = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
+
+                                    if (page == 1 && !remoteActive) {
+                                        item {
+                                            AddModelOutlinedCard(
+                                                label = stringResource(R.string.add_custom_npu_model),
+                                                accent = true,
+                                                onClick = { showCustomNpuModelDialog = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
+
+                                    if (page == 2 && !remoteActive && DitEngine.isSupportedDevice()) {
+                                        item {
+                                            AddModelOutlinedCard(
+                                                label = stringResource(R.string.add_custom_dit_model),
+                                                accent = true,
+                                                onClick = { showCustomDitModelDialog = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
+
+                                    items(
+                                        items = models,
+                                        key = { model -> model.id },
+                                    ) { model ->
+                                        ModelCard(
+                                            model = model,
+                                            modifier = Modifier.animateItem(
+                                                fadeInSpec = tween(Motion.DurationMedium),
+                                                fadeOutSpec = tween(Motion.DurationMedium),
+                                                placementSpec = Motion.springExpressiveSpatial(),
+                                            ),
+                                            isSelected = selectedModels.contains(model),
+                                            isSelectionMode = isSelectionMode,
+                                            isPinned = model.id in pinnedIds,
+                                            onClick = {
+                                                if (remoteActive) {
+                                                    // The model runs on the host device, so this
+                                                    // device's SoC support is irrelevant; just
+                                                    // require the host to be reachable.
+                                                    if (remoteRepository.online) {
+                                                        navController.navigate(
+                                                            Screen.ModelRun.createRoute(model.id, remote = true),
+                                                        )
+                                                    } else {
+                                                        scope.launch {
+                                                            snackbarHostState.showSnackbar(msgRemoteOffline)
+                                                        }
+                                                    }
+                                                    return@ModelCard
+                                                }
+                                                if (!Model.isDeviceSupported() && !model.runOnCpu && !model.isCustom) {
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar(msgUnsupportNpu)
+                                                    }
+                                                    return@ModelCard
+                                                }
+                                                if (isSelectionMode) {
+                                                    if (model.isDownloaded) {
+                                                        selectedModels = if (selectedModels.contains(model)) {
+                                                            selectedModels - model
+                                                        } else {
+                                                            selectedModels + model
+                                                        }
+
+                                                        if (selectedModels.isEmpty()) {
+                                                            isSelectionMode = false
+                                                        }
+                                                    }
+                                                } else {
+                                                    if (!model.isDownloaded) {
+                                                        showDownloadConfirm = model
+                                                    } else {
+                                                        navController.navigate(Screen.ModelRun.createRoute(model.id))
+                                                    }
+                                                }
+                                            },
+                                            onLongClick = {
+                                                // Selection mode drives local file management
+                                                // (pin/rename/delete); none of it applies to
+                                                // the host's models.
+                                                if (!remoteActive && model.isDownloaded && !isSelectionMode) {
+                                                    isSelectionMode = true
+                                                    selectedModels = setOf(model)
+                                                }
+                                            },
+                                        )
+                                    }
+
+                                    if (models.isEmpty() && modelRepository.isLoaded) {
+                                        item {
+                                            var visible by remember { mutableStateOf(false) }
+                                            LaunchedEffect(Unit) { visible = true }
+                                            AnimatedVisibility(
+                                                visible = visible,
+                                                enter = fadeIn(animationSpec = Motion.Fade) + expandVertically(),
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 32.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.SearchOff,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(48.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Text(
+                                                        text = when (page) {
+                                                            0 -> stringResource(R.string.no_cpu_models)
+                                                            1 -> stringResource(R.string.no_npu_models)
+                                                            else -> stringResource(R.string.no_dit_models)
+                                                        },
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        textAlign = TextAlign.Center,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                TabPageIndicator(
+                                    pageCount = pagerState.pageCount,
+                                    currentPage = pagerState.currentPage,
+                                )
                             }
                         }
                     }
                 }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                TabPageIndicator(
-                    pageCount = pagerState.pageCount,
-                    currentPage = pagerState.currentPage,
-                )
             }
         }
     }

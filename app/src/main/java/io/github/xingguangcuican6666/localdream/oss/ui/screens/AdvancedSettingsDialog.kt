@@ -80,12 +80,14 @@ internal fun AdvancedSettingsDialog(
     onSizeChange: (Float) -> Unit,
     onCpuSelected: () -> Unit,
     onGpuSelected: () -> Unit,
-    onBatchCountsChange: (Float) -> Unit,
+    onBatchCountsChange: ((Float) -> Unit)? = null,
     onDenoiseStrengthChange: (Float) -> Unit,
     onSeedChange: (String) -> Unit,
     onUseLastSeed: () -> Unit,
-    onImportFromClipboard: () -> Unit,
-    onShare: () -> Unit,
+    onImportFromClipboard: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    negativePrompt: String? = null,
+    onNegativeChange: (String) -> Unit = {},
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -100,17 +102,21 @@ internal fun AdvancedSettingsDialog(
                     stringResource(R.string.advanced_settings_title),
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onImportFromClipboard) {
-                    Icon(
-                        imageVector = Icons.Default.ContentPaste,
-                        contentDescription = stringResource(R.string.import_from_clipboard),
-                    )
+                if (onImportFromClipboard != null) {
+                    IconButton(onClick = onImportFromClipboard) {
+                        Icon(
+                            imageVector = Icons.Default.ContentPaste,
+                            contentDescription = stringResource(R.string.import_from_clipboard),
+                        )
+                    }
                 }
-                IconButton(onClick = onShare) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = stringResource(R.string.share),
-                    )
+                if (onShare != null) {
+                    IconButton(onClick = onShare) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = stringResource(R.string.share),
+                        )
+                    }
                 }
             }
         },
@@ -413,18 +419,29 @@ internal fun AdvancedSettingsDialog(
                         }
                     }
                 }
-                Column {
-                    Text(
-                        stringResource(R.string.batch_count, batchCounts),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Slider(
-                        value = batchCounts.toFloat(),
-                        onValueChange = onBatchCountsChange,
-                        valueRange = 1f..10f,
-                        steps = 8,
+                if (negativePrompt != null) {
+                    OutlinedTextField(
+                        value = negativePrompt,
+                        onValueChange = onNegativeChange,
+                        label = { Text(stringResource(R.string.negative_prompt)) },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
                     )
+                }
+                if (onBatchCountsChange != null) {
+                    Column {
+                        Text(
+                            stringResource(R.string.batch_count, batchCounts),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Slider(
+                            value = batchCounts.toFloat(),
+                            onValueChange = onBatchCountsChange,
+                            valueRange = 1f..10f,
+                            steps = 8,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 if (useImg2img) {
                     Column {

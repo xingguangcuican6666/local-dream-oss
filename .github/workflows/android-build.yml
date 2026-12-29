@@ -2,8 +2,10 @@ name: Android Build
 
 on:
   push:
-    branches:
-      - '**'
+    branches-ignore:
+      - dev
+      - main
+  workflow_call:
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-build-${{ github.ref }}
+  group: android-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -324,22 +326,39 @@ jobs:
             :app:assembleBasicRelease \
             :app:assembleFilterRelease
 
-      - name: Upload debug artifacts
+      - name: Upload basic debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: local-dream-debug-artifacts
-          path: |
-            app/build/outputs/apk/basic/debug/*.apk
-            app/build/outputs/apk/filter/debug/*.apk
-            app/src/main/jniLibs/arm64-v8a/*.so
+          name: local-dream-basic-debug
+          path: app/build/outputs/apk/basic/debug/*.apk
           if-no-files-found: error
 
-      - name: Upload signed release artifacts
+      - name: Upload filter debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-dream-filter-debug
+          path: app/build/outputs/apk/filter/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload basic release APK
         if: env.SIGN_RELEASE == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: local-dream-release-artifacts
-          path: |
-            app/build/outputs/apk/basic/release/*.apk
-            app/build/outputs/apk/filter/release/*.apk
+          name: local-dream-basic-release
+          path: app/build/outputs/apk/basic/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload filter release APK
+        if: env.SIGN_RELEASE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-dream-filter-release
+          path: app/build/outputs/apk/filter/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload debug native libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-dream-debug-libraries
+          path: app/src/main/jniLibs/arm64-v8a/*.so
           if-no-files-found: error

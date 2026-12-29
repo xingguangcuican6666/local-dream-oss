@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Local Dream</string>
 
     <!-- Models -->
     <string name="anythingv5_description">Anime Image Generation</string>
@@ -390,7 +389,7 @@
     <string name="backup_import_done">%1$d件をインポート、重複%2$d件をスキップ、%3$d件失敗</string>
     <string name="backup_import_orphan_note">バックアップ内の%1$d個のモデルは未インストールです。これらの記録はインポート済みで、履歴フィルターの「すべてのモデル」から閲覧できます。</string>
     <string name="backup_failed">操作に失敗しました: %1$s</string>
-    <string name="backup_invalid_file">有効なLocal Dreamバックアップファイルではありません</string>
+    <string name="backup_invalid_file">有効なlocal dream ossバックアップファイルではありません</string>
     <string name="delete_keep_history">生成履歴を保持</string>
     <string name="delete_keep_history_hint">モデル削除後も履歴は履歴ページで閲覧できます</string>
 
@@ -479,7 +478,7 @@
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">デバイス連携</string>
     <string name="remote_host_section">ホストモード（この端末でモデルを実行）</string>
-    <string name="remote_host_hint">同じネットワーク上の Local Dream を搭載した別の端末が、この端末のモデルを参照して画像を生成できるようにします。ホストモード中は、制御ポート（8808）と生成ポート（8081）がローカルネットワークに開放されます。</string>
+    <string name="remote_host_hint">同じネットワーク上の local dream oss を搭載した別の端末が、この端末のモデルを参照して画像を生成できるようにします。ホストモード中は、制御ポート（8808）と生成ポート（8081）がローカルネットワークに開放されます。</string>
     <string name="remote_host_start">ホストモードを開始</string>
     <string name="remote_host_stop">ホストモードを終了</string>
     <string name="remote_host_addresses">この端末のアドレス</string>
@@ -500,7 +499,7 @@
     <string name="remote_select_failed">ホストでのモデル起動に失敗しました</string>
     <string name="remote_port_hint">既定の制御ポート：%1$d。アドレス:ポート の形式で変更できます。</string>
     <string name="remote_host_notify_title">ホストモード実行中</string>
-    <string name="remote_host_notify">Local Dream はローカルネットワークから操作できます</string>
+    <string name="remote_host_notify">local dream oss はローカルネットワークから操作できます</string>
     <string name="remote_screen_shield">黒画面（動作を維持）</string>
     <string name="remote_screen_shield_exit">タップで戻る</string>
     <string name="remote_local_network_permission_required">ローカルネットワークを使うには、アプリの設定で「付近のデバイス」を許可してください。</string>
@@ -532,7 +531,7 @@
     <!-- Model storage location -->
     <string name="model_storage">モデルの保存先</string>
     <string name="model_storage_internal">アプリのストレージ</string>
-    <string name="model_storage_internal_hint">Local Dream 専用です。アプリをアンインストールすると削除されます。</string>
+    <string name="model_storage_internal_hint">local dream oss 専用です。アプリをアンインストールすると削除されます。</string>
     <string name="model_storage_public_hint">ファイルマネージャーから見え、アンインストール後も残ります。「すべてのファイルへのアクセス」を持つ他のアプリが、再ダウンロードせずにこれらのモデルを使えます。「すべてのファイルへのアクセス」が必要です。</string>
     <string name="model_storage_public_unsupported">Android 11 以降が必要です。</string>
     <string name="model_storage_access_lost">「すべてのファイルへのアクセス」がオフになったため、Download フォルダのモデルを読み込めません。</string>
@@ -540,7 +539,7 @@
     <string name="model_storage_no_access">「すべてのファイルへのアクセス」が許可されませんでした</string>
     <string name="model_storage_busy">ダウンロードと生成が終わるまでお待ちください</string>
     <string name="model_storage_move_title">モデルを移動しますか？</string>
-    <string name="model_storage_move_confirm">%1$s のモデルと埋め込みを %2$s に移動します。完了するまで Local Dream を開いたままにしてください。</string>
+    <string name="model_storage_move_confirm">%1$s のモデルと埋め込みを %2$s に移動します。完了するまで local dream oss を開いたままにしてください。</string>
     <string name="model_storage_moving">モデルを移動中…</string>
     <string name="model_storage_moved">モデルを移動しました</string>
     <string name="model_storage_move_failed">移動に失敗しました</string>

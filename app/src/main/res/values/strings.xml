@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Local Dream</string>
+    <string name="app_name" translatable="false">local dream oss</string>
 
     <!-- Models -->
     <string name="anythingv5_description">Anime Image Generation</string>
@@ -400,7 +400,7 @@
     <string name="backup_import_done">Imported %1$d, skipped %2$d duplicates, %3$d failed</string>
     <string name="backup_import_orphan_note">%1$d models in this backup are not installed. Their records were imported and can be viewed via the history filter (All models).</string>
     <string name="backup_failed">Operation failed: %1$s</string>
-    <string name="backup_invalid_file">Not a valid Local Dream backup file</string>
+    <string name="backup_invalid_file">Not a valid local dream oss backup file</string>
     <string name="delete_keep_history">Keep generation history</string>
     <string name="delete_keep_history_hint">History stays viewable in the history page after the model is deleted</string>
 
@@ -489,7 +489,7 @@
     <!-- Device link (remote control between two devices) -->
     <string name="remote_link">Device link</string>
     <string name="remote_host_section">Host mode (this device runs models)</string>
-    <string name="remote_host_hint">Let another device running Local Dream on the same network browse this device\'s models and generate images with them. While host mode is on, the control port (8808) and the generation port (8081) are open to your local network.</string>
+    <string name="remote_host_hint">Let another device running local dream oss on the same network browse this device\'s models and generate images with them. While host mode is on, the control port (8808) and the generation port (8081) are open to your local network.</string>
     <string name="remote_host_start">Enter host mode</string>
     <string name="remote_host_stop">Exit host mode</string>
     <string name="remote_host_addresses">This device\'s address</string>
@@ -510,7 +510,7 @@
     <string name="remote_select_failed">Failed to start the model on the host</string>
     <string name="remote_port_hint">Default control port: %1$d. Use address:port to override.</string>
     <string name="remote_host_notify_title">Host mode active</string>
-    <string name="remote_host_notify">Local Dream can be controlled from your local network</string>
+    <string name="remote_host_notify">local dream oss can be controlled from your local network</string>
     <string name="remote_screen_shield">Black screen (stay awake)</string>
     <string name="remote_screen_shield_exit">Tap to exit</string>
     <string name="remote_local_network_permission_required">Allow Nearby devices in app settings to use the local network.</string>
@@ -542,7 +542,7 @@
     <!-- Model storage location -->
     <string name="model_storage">Model Storage</string>
     <string name="model_storage_internal">App storage</string>
-    <string name="model_storage_internal_hint">Private to Local Dream. Removed when the app is uninstalled.</string>
+    <string name="model_storage_internal_hint">Private to local dream oss. Removed when the app is uninstalled.</string>
     <string name="model_storage_public" translatable="false">Download/%1$s</string>
     <string name="model_storage_public_hint">Visible in file managers and kept after uninstall. Other apps with All files access can use these models without downloading them again. Needs All files access.</string>
     <string name="model_storage_public_unsupported">Needs Android 11 or newer.</string>
@@ -551,7 +551,7 @@
     <string name="model_storage_no_access">All files access was not granted</string>
     <string name="model_storage_busy">Wait for downloads and generation to finish first</string>
     <string name="model_storage_move_title">Move models?</string>
-    <string name="model_storage_move_confirm">%1$s of models and embeddings will be moved to %2$s. Keep Local Dream open until it finishes.</string>
+    <string name="model_storage_move_confirm">%1$s of models and embeddings will be moved to %2$s. Keep local dream oss open until it finishes.</string>
     <string name="model_storage_moving">Moving models…</string>
     <string name="model_storage_moved">Models moved</string>
     <string name="model_storage_move_failed">Move failed</string>
