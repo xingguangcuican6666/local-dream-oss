@@ -60,3 +60,6 @@ apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/ggml-q4-repack.patch" "${SDCPP_DIR}
 
 # Do not add a progress polling delay to every streamed weight batch.
 apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-loader-wakeup.patch" "${SDCPP_DIR}")
+
+# Keep one bounded, encoder-local text embedding for repeated txt2img requests.
+apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-text-cache.patch" "${SDCPP_DIR}")
