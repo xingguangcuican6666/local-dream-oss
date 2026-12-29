@@ -679,17 +679,14 @@ class ModelRepository private constructor(private val context: Context) {
         // Imported models have no code-level defaults: config.json (if
         // bundled in the zip) wins, the generic placeholder prompts below
         // only fill what it leaves unset.
-        val placeholders = if (ditKind == "zimage" &&
-            (modelId.contains("turbo", ignoreCase = true) || modelId.startsWith("MeowNawaNya", ignoreCase = true))
-        ) {
-            // Distilled Z-Image checkpoints do not use a negative CFG pass.
-            // An explicit package config still wins over these defaults.
-            ModelConfig(negativePrompt = "", steps = 8f, cfg = 1f, scheduler = "euler")
-        } else ModelConfig(
+        val placeholders = ModelConfig(
             prompt = "masterpiece, best quality, a cat sat on a mat,",
             negativePrompt = "lowres, bad anatomy, bad hands, missing fingers, extra fingers, bad arms, missing legs, missing arms, poorly drawn face, bad face, fused face, cloned face, three crus, fused feet, fused thigh, extra crus, ugly fingers, horn, huge eyes, worst face, 2girl, long fingers, disconnected limbs,",
         )
-        val config = ModelConfig.read(modelDir) ?: ModelConfig()
+        // Match the built-in Z-Image preset for imports without settings.
+        // A non-distilled checkpoint can override each field in config.json.
+        val familyDefaults = if (ditKind == "zimage") Z_IMAGE_DEFAULTS else ModelConfig()
+        val config = (ModelConfig.read(modelDir) ?: ModelConfig()).withFallback(familyDefaults)
 
         return Model(
             id = modelId,
@@ -772,12 +769,8 @@ class ModelRepository private constructor(private val context: Context) {
                 "zimage",
                 Model.ZIMAGE_PACKAGE_FILES,
             ),
-            codeDefaults = ModelConfig(
+            codeDefaults = Z_IMAGE_DEFAULTS.copy(
                 prompt = "a lovely cat wearing black sunglasses, studio photo,",
-                negativePrompt = "",
-                steps = 8f,
-                cfg = 1f,
-                scheduler = "euler",
             ),
             runOnCpu = false,
             ditKind = "zimage",
@@ -1265,6 +1258,10 @@ class ModelRepository private constructor(private val context: Context) {
     }
 
     companion object {
+        private val Z_IMAGE_DEFAULTS = ModelConfig(
+            negativePrompt = "", steps = 8f, cfg = 1f, scheduler = "euler",
+        )
+
         // IDs reserved by built-in models and upscalers. Custom model
         // directories that match one of these would collide with the built-in
         // entry on disk and in the UI list, so they are skipped during scan.
