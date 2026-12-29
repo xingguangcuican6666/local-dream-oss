@@ -1259,7 +1259,10 @@ class ModelRepository private constructor(private val context: Context) {
 
     companion object {
         private val Z_IMAGE_DEFAULTS = ModelConfig(
-            negativePrompt = "", steps = 8f, cfg = 1f, scheduler = "euler",
+            negativePrompt = "",
+            steps = 8f,
+            cfg = 1f,
+            scheduler = "euler",
         )
 
         // IDs reserved by built-in models and upscalers. Custom model

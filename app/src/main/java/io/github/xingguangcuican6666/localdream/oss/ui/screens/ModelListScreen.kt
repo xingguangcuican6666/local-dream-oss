@@ -99,8 +99,8 @@ import io.github.xingguangcuican6666.localdream.oss.utils.TempCleaner
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.file.Files
 import java.io.OutputStream
+import java.nio.file.Files
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -1178,13 +1178,15 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     }
 
                     if (page == 2 && !remoteActive) {
-                        if (DitEngine.isSupportedDevice()) item {
-                            AddModelOutlinedCard(
-                                label = stringResource(R.string.add_custom_dit_model),
-                                accent = true,
-                                onClick = { showDitFilesDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                        if (DitEngine.isSupportedDevice()) {
+                            item {
+                                AddModelOutlinedCard(
+                                    label = stringResource(R.string.add_custom_dit_model),
+                                    accent = true,
+                                    onClick = { showDitFilesDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                         item {
                             AddModelOutlinedCard(
@@ -3606,9 +3608,15 @@ internal fun CustomDitModelDialog(
     )
     val required = requiredDitRoles(ditKind)
     val missing = required.filter { it !in files }
-    val nameError = if (modelName.isBlank()) null else ditModelNameError(
-        Model.getModelsDir(context), modelName.replace(" ", ""), ModelStorage.ignoresCase(context),
-    )
+    val nameError = if (modelName.isBlank()) {
+        null
+    } else {
+        ditModelNameError(
+            Model.getModelsDir(context),
+            modelName.replace(" ", ""),
+            ModelStorage.ignoresCase(context),
+        )
+    }
 
     fun adopt(role: String, uri: Uri) {
         files = files + (role to uri)

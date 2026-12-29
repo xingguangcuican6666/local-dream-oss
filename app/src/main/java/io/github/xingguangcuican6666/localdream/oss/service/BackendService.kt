@@ -244,7 +244,11 @@ class BackendService : Service() {
             Log.w(TAG, "LAN listen requested without permission; binding localhost only")
         }
         return BackendConfig(
-            modelId, backendType, width, height, listenOnAll,
+            modelId,
+            backendType,
+            width,
+            height,
+            listenOnAll,
             preferences.getBoolean("enable_openai_api", true),
             preferences.getString("openai_api_key", "")?.trim().orEmpty(),
         )
