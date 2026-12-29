@@ -1,0 +1,62 @@
+--- a/src/conditioning/conditioner.hpp
++++ b/src/conditioning/conditioner.hpp
+@@ -1757,6 +1757,14 @@
+ };
+
+ struct LLMEmbedder : public Conditioner {
++    // Only the previous positive text embedding, owned by this encoder.
++    struct TextCache {
++        std::string text;
++        int width, height, clip_skip;
++        sd::Tensor<float> embedding;
++    };
++    std::optional<TextCache> last_text;
++
+     SDVersion version;
+     std::shared_ptr<BPETokenizer> tokenizer;
+     std::shared_ptr<LLM::LLMRunner> llm;
+--- a/src/pipeline/image.cpp
++++ b/src/pipeline/image.cpp
+@@ -440,8 +440,40 @@
+         sd->compute_ip_adapter_tokens(sd_img_gen_params->ip_adapter_image, sd_img_gen_params->ip_adapter_strength);
+         int64_t prepare_start_ms         = ggml_time_ms();
+         condition_params.zero_out_masked = false;
+-        auto cond                        = sd->cond_stage_model->get_learned_condition(sd->n_threads,
+-                                                                                       condition_params);
++        // Cache before attaching image latents. Never retain caller-owned references
++        // or reuse embeddings across adapter changes or multimodal requests.
++        const auto& gen = *sd_img_gen_params;
++        auto* llm = dynamic_cast<LLMEmbedder*>(sd->cond_stage_model.get());
++        const bool plain = llm && !gen.lora_count && !gen.ref_images_count &&
++                           !gen.init_image.data && !gen.ip_adapter_image.data &&
++                           !gen.pm_params.id_images_count && !gen.pm_params.id_embed_path &&
++                           !gen.pulid_params.id_embedding_path &&
++                           (!condition_params.ref_images || condition_params.ref_images->empty()) &&
++                           !condition_params.minimax_h3_references && !gen.hires.enabled &&
++                           condition_params.text.size() <= 65536;
++        SDCondition cond;
++        if (plain && llm->last_text && llm->last_text->text == condition_params.text &&
++            llm->last_text->width == condition_params.width &&
++            llm->last_text->height == condition_params.height &&
++            llm->last_text->clip_skip == condition_params.clip_skip) {
++            cond.c_crossattn = llm->last_text->embedding;
++            LOG_INFO("Reusing text embedding");
++        } else {
++            if (llm) llm->last_text.reset();
++            cond = sd->cond_stage_model->get_learned_condition(sd->n_threads, condition_params);
++            if (plain && sd->get_cancel_flag() == SD_CANCEL_RESET &&
++                !cond.c_crossattn.empty() && cond.c_crossattn.numel() <= 4 * 1024 * 1024) {
++                // Only cache outputs fully represented by a single tensor (<=16 MiB).
++                sd::Tensor<float> embedding;
++                std::swap(embedding, cond.c_crossattn);
++                if (cond.empty() && cond.c_reference_blocks.empty() && cond.extra_c_crossattns.empty()) {
++                    llm->last_text = LLMEmbedder::TextCache{condition_params.text, condition_params.width,
++                                                          condition_params.height, condition_params.clip_skip,
++                                                          embedding};
++                }
++                std::swap(embedding, cond.c_crossattn);
++            }
++        }
+         if (cond.c_concat.empty() && ref_image_params.pass_to_dit) {
+             cond.c_concat = latents->concat_latent;  // TODO: optimize
+         }

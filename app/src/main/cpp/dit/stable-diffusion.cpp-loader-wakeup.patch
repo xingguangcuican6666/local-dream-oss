@@ -1,0 +1,43 @@
+--- a/src/model_loader.cpp
++++ b/src/model_loader.cpp
+@@ -2,4 +2,5 @@
+ #include <atomic>
+ #include <chrono>
++#include <condition_variable>
+ #include <cinttypes>
+ #include <cstdarg>
+@@ -1043,4 +1044,6 @@
+         last_n_threads = n_threads;
+
++        std::condition_variable all_claimed;
++        std::mutex progress_mutex;
+         std::atomic<size_t> tensor_idx(0);
+         std::atomic<bool> failed(false);
+@@ -1077,4 +1080,11 @@
+                     if (idx >= tensors_to_process.size() || failed) {
+                         break;
++                    }
++
++                    // Once the last tensor is claimed, join the workers directly.
++                    // Synchronize with the predicate check to avoid a lost wakeup.
++                    if (log_progress && idx + 1 == tensors_to_process.size()) {
++                        std::lock_guard<std::mutex> lock(progress_mutex);
++                        all_claimed.notify_one();
+                     }
+
+@@ -1248,5 +1258,5 @@
+         }
+
+-        while (true) {
++        while (log_progress) {
+             size_t current_idx = tensor_idx.load();
+             if (current_idx >= tensors_to_process.size() || failed) {
+@@ -1261,4 +1271,7 @@
+                                       elapsed_seconds);
+             }
+-            std::this_thread::sleep_for(std::chrono::milliseconds(total_tensors_to_process <= 4 ? 10 : 200));
++            std::unique_lock<std::mutex> lock(progress_mutex);
++            all_claimed.wait_for(lock, std::chrono::milliseconds(200), [&] {
++                return tensor_idx.load() >= tensors_to_process.size() || failed.load();
++            });
+         }

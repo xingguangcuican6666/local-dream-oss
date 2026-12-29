@@ -51,6 +51,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -92,6 +93,7 @@ import io.github.xingguangcuican6666.localdream.oss.ui.theme.LocalThemeControlle
 import io.github.xingguangcuican6666.localdream.oss.ui.theme.Motion
 import io.github.xingguangcuican6666.localdream.oss.ui.theme.ThemePreset
 import io.github.xingguangcuican6666.localdream.oss.ui.theme.scheme
+import io.github.xingguangcuican6666.localdream.oss.utils.LocalNetworkPermission
 import io.github.xingguangcuican6666.localdream.oss.utils.LogCapture
 import io.github.xingguangcuican6666.localdream.oss.utils.TempCleaner
 import java.io.BufferedOutputStream
@@ -256,8 +258,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     val msgModelConversionFailed = stringResource(R.string.model_conversion_failed)
     val msgNpuModelAddedSuccess = stringResource(R.string.npu_model_added_success)
     val msgNpuModelAddFailed = stringResource(R.string.npu_model_add_failed)
-    val msgDitModelAddedSuccess = stringResource(R.string.dit_model_added_success)
-    val msgDitModelAddFailed = stringResource(R.string.dit_model_add_failed)
     val msgDeleteSuccess = stringResource(R.string.delete_success)
     val msgDeleteFailed = stringResource(R.string.delete_failed)
     val msgUnsupportNpu = stringResource(R.string.unsupport_npu)
@@ -286,7 +286,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
-    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var showFileManagerDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showCleanTempDialog by remember { mutableStateOf(false) }
@@ -310,13 +310,24 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     // models; all local management actions (download/import/delete/rename)
     // are hidden because they would act on this device's storage.
     val remoteActive = remoteRepository.isActive
+    val lanGranted = rememberLocalNetworkGranted()
+    val permissionRequired = remoteRepository.requiresLan && !lanGranted
+    val preferences = remember(context) { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
+    var listenOnAllAddresses by remember {
+        mutableStateOf(preferences.getBoolean("listen_on_all_addresses", false))
+    }
+
+    fun setLanListening(enabled: Boolean) {
+        listenOnAllAddresses = enabled
+        preferences.edit { putBoolean("listen_on_all_addresses", enabled) }
+    }
+
+    val enableLanListening = rememberLocalNetworkRequest { setLanListening(true) }
+    val openSettings = { context.startActivity(LocalNetworkPermission.settingsIntent(context)) }
 
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    val isFirstLaunch = remember {
-        context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            .getBoolean("is_first_launch", true)
-    }
+    val isFirstLaunch = remember { preferences.getBoolean("is_first_launch", true) }
 
     // Collected (not keyed on the state) so a state transition cannot cancel
     // an in-flight handler: with LaunchedEffect(state) the Success snackbar
@@ -374,23 +385,26 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
             showHelpDialog = true
             // Written here instead of inside remember: composition may be
             // discarded, effects only run once it is committed.
-            context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                .edit { putBoolean("is_first_launch", false) }
+            preferences.edit { putBoolean("is_first_launch", false) }
         }
         scope.launch {
             currentBaseUrl = generationPreferences.getBaseUrl()
             selectedSource = generationPreferences.getSelectedSource()
         }
         modelRepository.ensureLoaded()
-        // Re-establish a saved device link and pull a fresh catalog; on
-        // failure the offline banner offers a retry.
-        remoteRepository.restore()
-        if (remoteRepository.isActive) {
+    }
+
+    LaunchedEffect(remoteRepository.connection, permissionRequired) {
+        if (remoteActive && !permissionRequired) {
             remoteRepository.refresh()
         }
     }
 
-    val listedModels = if (remoteActive) remoteRepository.models else modelRepository.models
+    val listedModels = when {
+        permissionRequired -> emptyList()
+        remoteActive -> remoteRepository.models
+        else -> modelRepository.models
+    }
     val cpuModels = remember(listedModels, pinnedIds) {
         PinnedModels.sort(listedModels.filter { it.runOnCpu && !it.isDit }, pinnedIds)
     }
@@ -408,7 +422,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     )
 
     val lastViewedPage = remember {
-        val preferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         preferences.getInt("last_viewed_page", 0)
     }
 
@@ -418,7 +431,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     )
 
     LaunchedEffect(pagerState.currentPage) {
-        val preferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         preferences.edit { putInt("last_viewed_page", pagerState.currentPage) }
     }
 
@@ -742,18 +754,19 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
 
     if (showCustomDitModelDialog) {
         CustomDitModelDialog(
-            context = context,
-            deviceSupported = DitEngine.isSupportedDevice(),
+            context,
             onDismiss = { showCustomDitModelDialog = false },
-            onImport = { request ->
+            onModelAdded = { request ->
                 showCustomDitModelDialog = false
                 scope.launch {
                     importDitModel(
                         context = context,
                         request = request,
-                        onProgress = { progress -> conversionProgress = progress },
-                        onByteProgress = { extracted, total, fraction ->
-                            extractByteProgress = ExtractByteProgress(extracted, total, fraction)
+                        onProgress = { progress ->
+                            conversionProgress = progress
+                        },
+                        onByteProgress = { copied, total, fraction ->
+                            extractByteProgress = ExtractByteProgress(copied, total, fraction)
                         },
                         onStart = {
                             extractByteProgress = null
@@ -764,7 +777,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                             extractByteProgress = null
                             scope.launch {
                                 modelRepository.refreshAllModels()
-                                snackbarHostState.showSnackbar(msgDitModelAddedSuccess)
+                                snackbarHostState.showSnackbar(msgNpuModelAddedSuccess)
                             }
                         },
                         onError = { error ->
@@ -772,7 +785,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                             extractByteProgress = null
                             scope.launch {
                                 snackbarHostState.showSnackbar(
-                                    msgDitModelAddFailed.format(error),
+                                    msgNpuModelAddFailed.format(error),
                                 )
                             }
                         },
@@ -999,7 +1012,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                             // when the host has an upscaler installed; locally
                             // it needs this device's Qualcomm NPU.
                             val showUpscaleEntry = if (remoteActive) {
-                                remoteRepository.upscalerPaths.isNotEmpty()
+                                !permissionRequired && remoteRepository.upscalerPaths.isNotEmpty()
                             } else {
                                 Model.isQualcommDevice()
                             }
@@ -1052,7 +1065,9 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
             if (remoteActive) {
                 RemoteModeBanner(
                     deviceName = remoteRepository.connection?.deviceName ?: "",
-                    online = remoteRepository.online,
+                    online = remoteRepository.online && !permissionRequired,
+                    permissionRequired = permissionRequired,
+                    onOpenSettings = openSettings,
                     refreshing = remoteRepository.refreshing,
                     onRefresh = { scope.launch { remoteRepository.refresh() } },
                     onDisconnect = { remoteRepository.disconnect() },
@@ -1116,7 +1131,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                         }
                     }
 
-                    if (page == 2 && !remoteActive) {
+                    if (page == 2 && !remoteActive && DitEngine.isSupportedDevice()) {
                         item {
                             AddModelOutlinedCard(
                                 label = stringResource(R.string.add_custom_dit_model),
@@ -1249,7 +1264,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
 
     // Settings overlay with predictive back support.
     // drawerOffset: 0f = fully open, 1f = fully off-screen to the right.
-    val drawerOffset = remember { Animatable(1f) }
+    val drawerOffset = remember { Animatable(if (showSettingsDialog) 0f else 1f) }
     val drawerAnimSpec = tween<Float>(Motion.DurationLong, easing = Motion.Emphasized)
     LaunchedEffect(showSettingsDialog) {
         drawerOffset.animateTo(
@@ -1471,10 +1486,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                 ),
                             ) {
-                                val preferences = LocalContext.current.getSharedPreferences(
-                                    "app_prefs",
-                                    Context.MODE_PRIVATE,
-                                )
                                 var useImg2img by remember {
                                     mutableStateOf(
                                         preferences.getBoolean("use_img2img", true).also {
@@ -1497,11 +1508,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                 var captureLogs by remember {
                                     mutableStateOf(
                                         preferences.getBoolean("enable_log_capture", false),
-                                    )
-                                }
-                                var listenOnAllAddresses by remember {
-                                    mutableStateOf(
-                                        preferences.getBoolean("listen_on_all_addresses", false),
                                     )
                                 }
                                 var enableOpenAiApi by remember {
@@ -1608,6 +1614,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                 var animaSeqDit by remember {
                                     mutableStateOf(
                                         preferences.getBoolean("anima_seq_dit", false),
+                                    )
+                                }
+                                var ditLowRam by remember {
+                                    mutableStateOf(
+                                        preferences.getBoolean("dit_lowram", false),
                                     )
                                 }
 
@@ -1866,20 +1877,46 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                         )
                                     }
                                 }
+                                // Only ConvRot devices (8 Gen 2 / 8 Gen 3) keep the DiT
+                                // resident; elsewhere every stage is already freed after use.
+                                if (DitEngine.usesConvRotWeights()) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    )
+                                    SwitchSettingRow(
+                                        title = stringResource(R.string.dit_lowram),
+                                        description = stringResource(R.string.dit_lowram_hint),
+                                        checked = ditLowRam,
+                                        onCheckedChange = {
+                                            ditLowRam = it
+                                            preferences.edit { putBoolean("dit_lowram", it) }
+                                        },
+                                    )
+                                }
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
+                                val listenBlocked = listenOnAllAddresses && !lanGranted
                                 SwitchSettingRow(
                                     title = stringResource(R.string.listen_on_all_addresses),
-                                    description = stringResource(R.string.listen_on_all_addresses_hint),
-                                    checked = listenOnAllAddresses,
-                                    onCheckedChange = {
-                                        listenOnAllAddresses = it
-                                        preferences.edit {
-                                            putBoolean("listen_on_all_addresses", it)
-                                        }
+                                    description = if (listenBlocked) {
+                                        stringResource(R.string.listen_on_all_addresses_blocked)
+                                    } else {
+                                        stringResource(R.string.listen_on_all_addresses_hint)
+                                    },
+                                    checked = listenOnAllAddresses && lanGranted,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) enableLanListening() else setLanListening(false)
                                     },
                                 )
+                                if (listenBlocked) {
+                                    TextButton(
+                                        onClick = openSettings,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    ) {
+                                        Text(stringResource(R.string.open_settings))
+                                    }
+                                }
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
@@ -2112,8 +2149,10 @@ internal fun formatBytes(bytes: Long): String = when {
 private fun RemoteModeBanner(
     deviceName: String,
     online: Boolean,
+    permissionRequired: Boolean,
     refreshing: Boolean,
     onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2138,32 +2177,37 @@ private fun RemoteModeBanner(
                 imageVector = Icons.Default.Devices,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = if (online) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onErrorContainer
-                },
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.remote_banner_connected, deviceName),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (online) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (!online) {
-                    Text(
-                        text = stringResource(R.string.remote_banner_offline),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
+                    val message = if (permissionRequired) {
+                        R.string.remote_local_network_permission_required
+                    } else {
+                        R.string.remote_banner_offline
+                    }
+                    Text(stringResource(message), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            TextButton(onClick = onRefresh, enabled = !refreshing) {
-                Text(stringResource(R.string.remote_refresh_models_short))
+        }
+        // Keep actions off the title line, even after access is restored.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            if (permissionRequired) {
+                TextButton(onClick = onOpenSettings) {
+                    Text(stringResource(R.string.open_settings))
+                }
+            } else {
+                TextButton(onClick = onRefresh, enabled = !refreshing) {
+                    Text(stringResource(R.string.remote_refresh_models_short))
+                }
             }
             TextButton(onClick = onDisconnect) {
                 Text(stringResource(R.string.remote_disconnect))
@@ -3352,610 +3396,6 @@ suspend fun extractNpuModel(
     }
 }
 
-/**
- * Files that make up a DiT package, by the name the native engine reads.
- *
- * The weights are matched by name, not by position in a zip, because the same
- * package is published both as an engine layout (dit.safetensors, llm.gguf,
- * vae.safetensors) and as a stable-diffusion.cpp layout (a diffusion_models
- * folder of gguf weights, a text_encoders folder, and vae/ae.safetensors).
- */
-internal val DIT_ROLE_DIT = "dit"
-internal val DIT_ROLE_LLM = "llm"
-internal val DIT_ROLE_LLM_VISION = "llm_vision"
-internal val DIT_ROLE_VAE = "vae"
-internal val DIT_ROLE_TOKENIZER = "tokenizer"
-
-/** A DiT kind needs a vision projector when it drives the native image-editing path. */
-internal fun ditKindNeedsVision(ditKind: String): Boolean = ditKind == "qwen21" || ditKind == "krea2turbo"
-
-/** Which roles a package of this kind has to provide. */
-internal fun requiredDitRoles(ditKind: String): List<String> = buildList {
-    add(DIT_ROLE_DIT)
-    add(DIT_ROLE_LLM)
-    add(DIT_ROLE_VAE)
-    // The core loads tokenizer.json for every type before the engine starts.
-    add(DIT_ROLE_TOKENIZER)
-    if (ditKindNeedsVision(ditKind)) add(DIT_ROLE_LLM_VISION)
-}
-
-internal data class DitImportRequest(
-    val modelName: String,
-    val ditKind: String,
-    val folderUri: Uri?,
-    val zipUri: Uri?,
-    val files: Map<String, Uri>,
-)
-
-/** Marker file that makes [ModelRepository.scanCustomModels] pick the folder up. */
-internal fun ditMarkerFileName(ditKind: String): String = when (ditKind) {
-    "zimage" -> "ZIMAGE"
-    "klein" -> "KLEIN"
-    "qwen21" -> "QWEN_IMAGE_2_1"
-    "krea2turbo" -> "KREA_2_TURBO"
-    else -> ""
-}
-
-/**
- * Guesses the DiT kind from a diffusion-weight file name.
- *
- * The architecture is not in the file itself, so this only picks a starting
- * point for the picker; the user can change it.
- */
-internal fun guessDitKind(fileName: String): String {
-    val name = fileName.lowercase()
-    return when {
-        "z-image" in name || "zimage" in name -> "zimage"
-        "klein" in name || "flux-2" in name || "flux2" in name -> "klein"
-        "krea" in name -> "krea2turbo"
-        "qwen" in name -> "qwen21"
-        else -> "zimage"
-    }
-}
-
-/**
- * Maps a package file (its path inside a folder or zip) to the engine role it
- * fills, or null when the name is not conclusive.
- *
- * Directory names are the strongest signal, because stable-diffusion.cpp
- * packages keep their parts in diffusion_models/, text_encoders/ and vae/.
- * Names this can't place are left for the user to pick; guessing wrong would
- * copy a 4 GB text encoder over the diffusion weights.
- */
-internal fun ditRoleForFileName(path: String): String? {
-    val name = path.substringAfterLast('/').lowercase()
-    val stem = name.substringBeforeLast('.')
-    val lowerPath = path.lowercase()
-
-    // Names the native loader expects, wherever they sit.
-    when (stem) {
-        "dit", "dit-convrot" -> return DIT_ROLE_DIT
-        "llm" -> return DIT_ROLE_LLM
-        "llm_vision" -> return DIT_ROLE_LLM_VISION
-        "vae" -> return DIT_ROLE_VAE
-        "tokenizer" -> return DIT_ROLE_TOKENIZER
-    }
-    // A Qwen3 text encoder's tokenizer.json sits at the package root, and
-    // loadTokenizer() wants a chat template, which only the encoder's own file
-    // carries. The "tokenizer" in its name is the only clue, so go by that.
-    if (name.endsWith(".json") && name.contains("tokenizer")) return DIT_ROLE_TOKENIZER
-    if ("vl" in name) return DIT_ROLE_LLM_VISION
-
-    if ("text_encoders/" in lowerPath || "text_encoder/" in lowerPath || "clip/" in lowerPath) {
-        return DIT_ROLE_LLM
-    }
-    if ("vae/" in lowerPath || "vae_" in name || name.startsWith("ae.") || name.startsWith("ae_")) {
-        return DIT_ROLE_VAE
-    }
-    if ("diffusion_models/" in lowerPath || "unet/" in lowerPath) return DIT_ROLE_DIT
-
-    // A bare file: only take it when its name says so unambiguously.
-    return when {
-        stem.startsWith("dit") -> DIT_ROLE_DIT
-        else -> null
-    }
-}
-
-internal fun ditTargetFileName(role: String, sourceName: String): String {
-    val extension = sourceName.substringAfterLast('.', "safetensors")
-    return when (role) {
-        // A ConvRot-quantized part is only loadable through the engine's
-        // conv-rot path, which BackendService selects by the file existing; a
-        // plain part stays dit.safetensors / dit.gguf and loads normally.
-        DIT_ROLE_DIT -> {
-            val name = sourceName.lowercase()
-            val convRot = extension == "safetensors" && ("convrot" in name || "conv_rot" in name || "w4a4" in name)
-            when {
-                convRot -> DitEngine.CONVROT_DIT
-                extension == "gguf" -> "dit.gguf"
-                else -> "dit.safetensors"
-            }
-        }
-
-        DIT_ROLE_LLM -> "llm.gguf"
-
-        DIT_ROLE_LLM_VISION -> "llm_vision.gguf"
-
-        DIT_ROLE_VAE -> "vae.safetensors"
-
-        DIT_ROLE_TOKENIZER -> "tokenizer.json"
-
-        else -> error("unknown DiT role $role")
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
-internal fun CustomDitModelDialog(
-    context: Context,
-    deviceSupported: Boolean,
-    onDismiss: () -> Unit,
-    onImport: (DitImportRequest) -> Unit,
-) {
-    var modelName by remember { mutableStateOf("") }
-    var ditKind by remember { mutableStateOf("zimage") }
-    var folderUri by remember { mutableStateOf<Uri?>(null) }
-    var zipUri by remember { mutableStateOf<Uri?>(null) }
-    var files by remember { mutableStateOf<Map<String, Uri>>(emptyMap()) }
-    var locating by remember { mutableStateOf(false) }
-    var kindExpanded by remember { mutableStateOf(false) }
-
-    val kindLabels = mapOf(
-        "zimage" to "Z-Image Turbo",
-        "klein" to "FLUX.2 Klein",
-        "qwen21" to "Qwen Image 2.1",
-        "krea2turbo" to "Krea 2 Turbo",
-    )
-    val required = requiredDitRoles(ditKind)
-    val missing = required.filter { it !in files }
-    val isIdReserved = modelName.isNotBlank() &&
-        ModelRepository.isReservedModelId(modelName.replace(" ", ""), ModelStorage.ignoresCase(context))
-
-    fun adopt(role: String, uri: Uri) {
-        files = files + (role to uri)
-        if (role == DIT_ROLE_DIT && modelName.isBlank()) {
-            val picked = getFileNameFromUri(context, uri) ?: ""
-            modelName = picked.substringBeforeLast('.').takeIf { it.isNotBlank() } ?: modelName
-            ditKind = guessDitKind(picked)
-        }
-    }
-
-    // One launcher per role, always registered in the same order: the set of
-    // required roles changes with the kind, and registering conditionally
-    // would reshuffle remember slots.
-    val adoptRole = rememberUpdatedState<(String, Uri) -> Unit>({ role, uri -> adopt(role, uri) })
-
-    @Composable
-    fun roleLauncher(role: String) = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent(),
-    ) { uri ->
-        uri?.let { adoptRole.value(role, it) }
-    }
-
-    val ditLauncher = roleLauncher(DIT_ROLE_DIT)
-    val llmLauncher = roleLauncher(DIT_ROLE_LLM)
-    val vaeLauncher = roleLauncher(DIT_ROLE_VAE)
-    val tokenizerLauncher = roleLauncher(DIT_ROLE_TOKENIZER)
-    val visionLauncher = roleLauncher(DIT_ROLE_LLM_VISION)
-    val roleLaunchers = mapOf(
-        DIT_ROLE_DIT to ditLauncher,
-        DIT_ROLE_LLM to llmLauncher,
-        DIT_ROLE_VAE to vaeLauncher,
-        DIT_ROLE_TOKENIZER to tokenizerLauncher,
-        DIT_ROLE_LLM_VISION to visionLauncher,
-    )
-
-    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            zipUri = uri
-            folderUri = null
-            val picked = getFileNameFromUri(context, uri) ?: ""
-            if (modelName.isBlank()) {
-                modelName = picked.substringBeforeLast('.').takeIf { it.isNotBlank() } ?: modelName
-            }
-        }
-    }
-
-    val folderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        folderUri = uri
-        zipUri = null
-        try {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        } catch (_: SecurityException) {
-            // The tree is read once below; persistence is only a convenience.
-        }
-        locating = true
-        val messenger = android.os.Handler(android.os.Looper.getMainLooper())
-        val directory = DocumentFile.fromTreeUri(context, uri)
-        Thread {
-            val found = mutableMapOf<String, Uri>()
-            fun take(document: DocumentFile, path: String) {
-                val name = document.name ?: return
-                val extension = name.substringAfterLast('.', "").lowercase()
-                if (extension != "safetensors" && extension != "gguf" && extension != "json") return
-                ditRoleForFileName(path)?.let { role -> if (role !in found) found[role] = document.uri }
-            }
-
-            // Packages keep their parts a few levels down; stop short of
-            // walking an entire shared Download tree.
-            fun walk(container: DocumentFile, path: String, depth: Int) {
-                container.listFiles().forEach { child ->
-                    val name = child.name ?: return@forEach
-                    val childPath = if (path.isEmpty()) name else "$path/$name"
-                    if (child.isDirectory) {
-                        if (depth < 3) walk(child, childPath, depth + 1)
-                    } else {
-                        take(child, childPath)
-                    }
-                }
-            }
-            directory?.let { walk(it, "", 0) }
-            messenger.post {
-                files = files + found
-                locating = false
-                val weights = found[DIT_ROLE_DIT]
-                if (weights != null) {
-                    ditKind = guessDitKind(weights.lastPathSegment ?: "")
-                    if (modelName.isBlank()) {
-                        val picked = getFileNameFromUri(context, weights) ?: ""
-                        modelName = picked.substringBeforeLast('.').takeIf { it.isNotBlank() } ?: modelName
-                    }
-                }
-            }
-        }.start()
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_custom_dit_model)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.custom_dit_model_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (!deviceSupported) {
-                    Text(
-                        text = stringResource(R.string.custom_dit_model_unsupported),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-
-                OutlinedTextField(
-                    value = modelName,
-                    onValueChange = { modelName = it },
-                    label = { Text(stringResource(R.string.custom_model_name)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.custom_model_name_hint)) },
-                    isError = isIdReserved,
-                    supportingText = if (isIdReserved) {
-                        { Text(stringResource(R.string.custom_model_id_reserved)) }
-                    } else {
-                        null
-                    },
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = kindExpanded,
-                    onExpandedChange = { kindExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = kindLabels.getValue(ditKind),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.custom_dit_model_kind)) },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = kindExpanded)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = kindExpanded,
-                        onDismissRequest = { kindExpanded = false },
-                    ) {
-                        kindLabels.forEach { (key, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    ditKind = key
-                                    kindExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilledTonalButton(
-                        onClick = { folderPicker.launch(null) },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.custom_dit_model_pick_folder))
-                    }
-                    FilledTonalButton(
-                        onClick = { zipPicker.launch("application/zip") },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.custom_dit_model_pick_zip))
-                    }
-                }
-
-                if (locating) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = stringResource(R.string.custom_dit_model_locating),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.custom_dit_model_files),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                required.forEach { role ->
-                    val uri = files[role]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = role,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = uri?.let { getCleanFileName(it) }
-                                    ?: stringResource(R.string.select_model_file),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (uri != null) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                },
-                            )
-                        }
-                        TextButton(onClick = { roleLaunchers.getValue(role).launch(autoDitMime(role)) }) {
-                            Text(stringResource(R.string.custom_dit_model_pick_file))
-                        }
-                    }
-                }
-
-                val missingText = if (missing.isEmpty()) {
-                    stringResource(R.string.custom_dit_model_located, required.size)
-                } else {
-                    stringResource(R.string.custom_dit_model_missing, missing.joinToString(", "))
-                }
-                Text(
-                    text = missingText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (missing.isEmpty()) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    // A zip carries its own part names, so it can fill roles
-                    // the folder picker did not see yet.
-                    if (modelName.isNotBlank() && (missing.isEmpty() || zipUri != null) &&
-                        (folderUri != null || zipUri != null)
-                    ) {
-                        onImport(
-                            DitImportRequest(
-                                modelName = modelName,
-                                ditKind = ditKind,
-                                folderUri = folderUri,
-                                zipUri = zipUri,
-                                files = files,
-                            ),
-                        )
-                    }
-                },
-                enabled = modelName.isNotBlank() && !isIdReserved &&
-                    (missing.isEmpty() || zipUri != null) &&
-                    (folderUri != null || zipUri != null) && deviceSupported,
-            ) {
-                Text(stringResource(R.string.custom_dit_model_import))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
-}
-
-private fun autoDitMime(role: String): String = if (role == DIT_ROLE_TOKENIZER) "application/json" else "*/*"
-
-/**
- * Copies a DiT package into `filesDir/models/<id>/` under the names the native
- * engine loads, then writes the kind's marker file so the folder is listed.
- *
- * Files are streamed: packages are several GB, so nothing is buffered whole.
- */
-internal suspend fun importDitModel(
-    context: Context,
-    request: DitImportRequest,
-    onProgress: (String) -> Unit,
-    onByteProgress: (copiedBytes: Long, totalBytes: Long, fraction: Float) -> Unit,
-    onStart: () -> Unit,
-    onSuccess: () -> Unit,
-    onError: (String) -> Unit,
-) = withContext(Dispatchers.IO) {
-    val modelId = request.modelName.replace(" ", "")
-    val modelsDir = Model.getModelsDir(context)
-    val modelDir = File(modelsDir, modelId)
-    try {
-        withContext(Dispatchers.Main) {
-            onStart()
-            onProgress(context.getString(R.string.preparing_npu_model))
-        }
-
-        val marker = ditMarkerFileName(request.ditKind)
-        if (marker.isEmpty()) throw IllegalArgumentException("unknown DiT kind ${request.ditKind}")
-
-        modelsDir.mkdirs()
-        if (modelDir.exists()) modelDir.deleteRecursively()
-        modelDir.mkdirs()
-
-        // Stage plain files first: a zip's own entry names are not trusted to
-        // map to engine file names, but anything already sitting in a folder is.
-        // Each entry pairs the source URI with the engine file name it becomes.
-        val targets = request.files.mapValues { (role, uri) ->
-            val name = getFileNameFromUri(context, uri) ?: "$role.bin"
-            uri to ditTargetFileName(role, name)
-        }
-
-        val zipTotalLength = request.zipUri?.let { uri ->
-            try {
-                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
-            } catch (_: Exception) {
-                null
-            }
-        } ?: -1L
-
-        val copied = AtomicLong(0L)
-        val total = request.files.values.mapNotNull { uri ->
-            try {
-                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
-            } catch (_: Exception) {
-                null
-            }
-        }.takeIf { it.isNotEmpty() }?.sum() ?: zipTotalLength
-
-        onProgress(context.getString(R.string.extracting_zip_file))
-
-        coroutineScope {
-            val progressJob = launch {
-                while (isActive) {
-                    delay(120L)
-                    val fraction = if (total > 0) {
-                        (copied.get().toFloat() / total).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                    onByteProgress(copied.get(), total, fraction)
-                }
-            }
-            try {
-                // A zip may carry the rest of the package; copy each entry to
-                // its role's engine name, keeping the first match per role.
-                val zipUris: MutableMap<String, String> = mutableMapOf()
-                request.zipUri?.let { uri ->
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw Exception(context.getString(R.string.cannot_open_file))
-                    ZipInputStream(input.buffered()).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
-                            val fullName = entry.name
-                            val name = fullName.substringAfterLast('/')
-                            if (!entry.isDirectory && name.isNotEmpty() && !name.startsWith(".")) {
-                                val role = ditRoleForFileName(fullName)
-                                if (role != null && role !in targets) {
-                                    val target = ditTargetFileName(role, name)
-                                    if (role !in zipUris) {
-                                        zipUris[role] = target
-                                        val out = File(modelDir, target).outputStream().buffered()
-                                        out.use { output ->
-                                            val buf = ByteArray(1 shl 20)
-                                            while (true) {
-                                                val n = zip.read(buf)
-                                                if (n <= 0) break
-                                                output.write(buf, 0, n)
-                                                copied.addAndGet(n.toLong())
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            entry = zip.nextEntry
-                        }
-                    }
-                }
-                val missing = requiredDitRoles(request.ditKind)
-                    .filter { it !in targets && it !in zipUris }
-                if (missing.isNotEmpty()) {
-                    throw IllegalStateException(
-                        context.getString(R.string.custom_dit_model_missing, missing.joinToString(", ")),
-                    )
-                }
-
-                for ((role, target) in targets) {
-                    val sourceUri = target.first
-                    val fileName = target.second
-                    val dest = File(modelDir, fileName)
-                    if (dest.exists()) dest.delete()
-                    context.contentResolver.openInputStream(sourceUri)
-                        ?.use { input ->
-                            dest.outputStream().buffered().use { output ->
-                                val buf = ByteArray(1 shl 20)
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n <= 0) break
-                                    output.write(buf, 0, n)
-                                    copied.addAndGet(n.toLong())
-                                }
-                            }
-                        } ?: throw Exception(context.getString(R.string.cannot_open_file))
-                    Log.d("DitImport", "copied $role -> $fileName (${dest.length()} bytes)")
-                }
-            } finally {
-                progressJob.cancel()
-            }
-        }
-
-        File(modelDir, marker).createNewFile()
-        onByteProgress(copied.get(), maxOf(total, copied.get()), 1f)
-
-        withContext(Dispatchers.Main) {
-            onSuccess()
-        }
-    } catch (e: CancellationException) {
-        modelDir.deleteRecursively()
-        throw e
-    } catch (e: Exception) {
-        Log.e("DitImport", "DiT import failed", e)
-        modelDir.deleteRecursively()
-        withContext(Dispatchers.Main) {
-            onError(e.message ?: context.getString(R.string.unknown_error))
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EmbeddingManagerDialog(
@@ -4438,7 +3878,7 @@ suspend fun convertCustomModel(
     }
 }
 
-private fun getFileNameFromUri(context: Context, uri: Uri): String? = try {
+internal fun getFileNameFromUri(context: Context, uri: Uri): String? = try {
     when (uri.scheme) {
         "content" -> {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->

@@ -1,0 +1,34 @@
+--- a/src/core/runner_cache.cpp
++++ b/src/core/runner_cache.cpp
+@@ -191,7 +191,30 @@
+                 !segment.future_cut_names.count(output->name)) {
+                 continue;
+             }
+-            auto entry = CachedTensor::copy(backend_, output->name, ggml_graph_cut::cache_source_tensor(output));
++            auto* source = ggml_graph_cut::cache_source_tensor(output);
++            std::unique_ptr<CachedTensor> entry;
++            // Only after execution, and only for a single independent output:
++            // another output could still alias a consumed cut's storage.
++            if (segment.output_node_indices.size() == 1 && source == output &&
++                !source->view_src && source->buffer && source->type == GGML_TYPE_F32 &&
++                ggml_is_contiguous(source) && sd_backend_is(backend_, "HTP")) {
++                for (auto it = tensors_.begin(); it != tensors_.end(); ++it) {
++                    auto* dst = it->second->tensor;
++                    if (segment.future_cut_names.count(it->first) || dst->type != source->type ||
++                        !ggml_are_same_shape(source, dst) || !ggml_are_same_stride(source, dst) ||
++                        ggml_backend_buffer_get_type(source->buffer) != ggml_backend_buffer_get_type(dst->buffer)) {
++                        continue;
++                    }
++                    entry = std::move(it->second);
++                    tensors_.erase(it);
++                    ggml_backend_tensor_copy(source, dst);
++                    ggml_set_name(dst, output->name);
++                    break;
++                }
++            }
++            if (!entry) {
++                entry = CachedTensor::copy(backend_, output->name, source);
++            }
+             if (entry == nullptr) {
+                 LOG_ERROR("%s failed to capture graph cut tensor: %s", log_desc, output->name);
+                 return false;

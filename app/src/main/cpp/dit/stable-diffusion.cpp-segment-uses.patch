@@ -1,0 +1,14 @@
+--- a/src/core/ggml_graph_cut.cpp
++++ b/src/core/ggml_graph_cut.cpp
+@@ -684,4 +684,10 @@
+         for (int node_idx : segment.internal_node_indices) {
+-            ggml_graph_add_node(segment_graph, ggml_graph_node(gf, node_idx));
++            auto* node = ggml_graph_node(gf, node_idx);
++            ggml_graph_add_node(segment_graph, node);
++            // add_node only appends to nodes[]. Preserve the full graph's use
++            // counts for backend fusion checks, including consumers outside
++            // this segment. Cut outputs remain protected by GGML_TENSOR_FLAG_OUTPUT.
++            const auto slot = ggml_hash_find_or_insert(&segment_graph->visited_hash_set, node);
++            segment_graph->use_counts[slot] = ggml_node_get_use_count(gf, node_idx);
+         }
+         *graph_ctx_out = graph_ctx;

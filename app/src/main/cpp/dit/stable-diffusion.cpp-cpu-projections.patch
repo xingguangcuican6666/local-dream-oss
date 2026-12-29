@@ -1,0 +1,61 @@
+--- a/src/model/common/ggml_block.hpp
++++ b/src/model/common/ggml_block.hpp
+@@ -183,6 +183,11 @@
+                 int8_convrot_group_size = weight_storage->second.int8_convrot_group_size;
+             }
+         }
++    }
++
++    enum ggml_op param_usage_op(const std::string& name) const override {
++        return name == "weight" && params.at(name)->type == GGML_TYPE_Q4_K
++                   ? GGML_OP_MUL_MAT : GGML_OP_NONE;
+     }
+
+     ggml_tensor* forward_i8(GGMLRunnerContext* ctx, ggml_tensor* x, ggml_tensor* w,
+--- a/src/model_manager.cpp
++++ b/src/model_manager.cpp
+@@ -76,6 +76,10 @@
+     }
+
+     ggml_tensor* op_tensor = nullptr;
++    if (op == GGML_OP_MUL_MAT) {
++        auto* input = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, weight->ne[0], 32);
++        op_tensor = ggml_mul_mat(ctx, weight, input);
++    }
+     if (op == GGML_OP_GET_ROWS) {
+         ggml_tensor* indices = ggml_new_tensor_1d(ctx, GGML_TYPE_I32, 1);
+         op_tensor            = ggml_get_rows(ctx, weight, indices);
+@@ -996,6 +1000,33 @@
+     if (params_buft == nullptr) {
+         params_buft = ggml_backend_get_default_buffer_type(state.params_backend);
+     }
++    // HTP cannot run K-quantized projections. Use ggml's native CPU
++    // matrix layout only for standalone, immutable text encoder weights.
++    // Embedding tables use GET_ROWS and must never be repacked.
++    if (state.usage_op == GGML_OP_MUL_MAT) {
++        if (state.tensor->buffer) return ggml_backend_buffer_get_type(state.tensor->buffer);
++        if (state.component != ModelComponent::Conditioner || !loras_.empty() ||
++            state.tensor->type != GGML_TYPE_Q4_K || ggml_n_dims(state.tensor) != 2 ||
++            state.compute_backend != state.params_backend || state.split_buffer_type ||
++            !sd_backend_is(state.compute_backend, "HTP") ||
++            device_supports_param_op(ggml_backend_get_device(state.compute_backend), state.tensor,
++                                     GGML_OP_MUL_MAT, params_buft)) {
++            return params_buft;
++        }
++        auto* cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
++        if (!cpu) return params_buft;
++        auto extras = reinterpret_cast<ggml_backend_dev_get_extra_bufts_t>(
++            ggml_backend_reg_get_proc_address(ggml_backend_dev_backend_reg(cpu), "ggml_backend_dev_get_extra_bufts"));
++        if (extras) {
++            for (auto** p = extras(cpu); p && *p; ++p) {
++                if (std::string(ggml_backend_buft_name(*p)) == "CPU_REPACK" &&
++                    device_supports_param_op(cpu, state.tensor, GGML_OP_MUL_MAT, *p)) {
++                    return *p;
++                }
++            }
++        }
++        return params_buft;
++    }
+     if (state.usage_op != GGML_OP_NONE &&
+         state.compute_backend != nullptr) {
+         ggml_backend_dev_t compute_dev = ggml_backend_get_device(state.compute_backend);

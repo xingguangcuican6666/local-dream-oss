@@ -10,7 +10,9 @@ import io.github.xingguangcuican6666.localdream.oss.R
 import io.github.xingguangcuican6666.localdream.oss.data.DitEngine
 import io.github.xingguangcuican6666.localdream.oss.data.DitResolution
 import io.github.xingguangcuican6666.localdream.oss.data.Model
+import io.github.xingguangcuican6666.localdream.oss.data.ModelRepository
 import io.github.xingguangcuican6666.localdream.oss.data.ModelStorage
+import io.github.xingguangcuican6666.localdream.oss.utils.LocalNetworkPermission
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -23,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class BackendService : Service() {
     @Volatile
@@ -91,7 +94,8 @@ class BackendService : Service() {
 
         // --type values served by the downloadable DiT engine.
         fun isDitBackend(backendType: String): Boolean = backendType == "zimage" ||
-            backendType == "klein" || backendType == "qwen21" || backendType == "krea2turbo"
+            backendType == "klein" || backendType == "qwen21" || backendType == "krea2turbo" ||
+            backendType == "animadit"
 
         // One reused dir, stamped with the SDK it holds. Per-file copying only
         // refreshes libs whose size changed, so an SDK bump would otherwise
@@ -166,6 +170,8 @@ class BackendService : Service() {
         val width: Int,
         val height: Int,
         val listenOnAll: Boolean,
+        val openAiApiEnabled: Boolean,
+        val openAiApiKey: String,
     )
 
     override fun onCreate() {
@@ -230,10 +236,22 @@ class BackendService : Service() {
         // persisted flag: a crash can never leave a stale "expose the port"
         // bit behind, and a config-equality check below forces a restart when
         // the bind address requirement changes.
-        val listenOnAll = getSharedPreferences("app_prefs", MODE_PRIVATE)
-            .getBoolean("listen_on_all_addresses", false) ||
+        val preferences = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        val listenOnAllRequested = preferences.getBoolean("listen_on_all_addresses", false) ||
             RemoteHostService.isRunning.value
-        return BackendConfig(modelId, backendType, width, height, listenOnAll)
+        val listenOnAll = listenOnAllRequested && LocalNetworkPermission.isGranted(this)
+        if (listenOnAllRequested && !listenOnAll) {
+            Log.w(TAG, "LAN listen requested without permission; binding localhost only")
+        }
+        return BackendConfig(
+            modelId,
+            backendType,
+            width,
+            height,
+            listenOnAll,
+            preferences.getBoolean("enable_openai_api", true),
+            preferences.getString("openai_api_key", "")?.trim().orEmpty(),
+        )
     }
 
     // Declares the desired backend and converges to it. Cancels any pending
@@ -497,8 +515,8 @@ class BackendService : Service() {
             // reconcile() restarts the process when the bind address
             // requirement changes instead of reusing a mismatched one.
             val listenOnAll = config.listenOnAll
-            val openAiApiEnabled = preferences.getBoolean("enable_openai_api", true)
-            val openAiApiKey = preferences.getString("openai_api_key", "")?.trim().orEmpty()
+            val openAiApiEnabled = config.openAiApiEnabled
+            val openAiApiKey = config.openAiApiKey
 
             val command = if (backendType == BACKEND_TYPE_UPSCALER) {
                 // Same invocation as the standalone upscale screen's private
@@ -535,6 +553,11 @@ class BackendService : Service() {
                 command += listOf("--lib_dir", ditEngineDir.absolutePath)
                 if (File(modelsDir, DitEngine.CONVROT_DIT).isFile) {
                     command += "--dit_convrot"
+                    // ConvRot keeps the DiT resident (te=disk). The low-memory
+                    // toggle switches to all=disk so each stage is freed after use.
+                    if (preferences.getBoolean("dit_lowram", false)) {
+                        command += "--lowram"
+                    }
                 }
                 // The DiT engine lives in nativeLibraryDir, while the shared
                 // /upscale endpoint needs the extracted QNN runtime. Keep the
@@ -606,6 +629,20 @@ class BackendService : Service() {
                 command += listOf("--api_key", openAiApiKey)
             }
             val env = mutableMapOf<String, String>()
+            if (ditEngineDir != null && openAiApiEnabled) {
+                // Reuse the selected model's resolved defaults. Do not rescan model files here.
+                val model = ModelRepository.getInstance(this).models.firstOrNull { it.id == modelId }
+                val defaults = model?.defaults
+                if (defaults != null) {
+                    env["LOCALDREAM_DIT_DEFAULTS"] = JSONObject()
+                        .put("steps", defaults.steps.toInt())
+                        .put("cfg", defaults.cfg)
+                        .put("denoise_strength", defaults.denoiseStrength)
+                        .put("width", width)
+                        .put("height", height)
+                        .toString()
+                }
+            }
 
             val systemLibPaths = mutableListOf(
                 runtimeDir.absolutePath,
@@ -660,7 +697,10 @@ class BackendService : Service() {
                 Log.i(TAG, "DiT engine: ADSP_LIBRARY_PATH=$dspPath")
             }
 
-            Log.d(TAG, "COMMAND: ${command.joinToString(" ")}")
+            val loggedCommand = command.mapIndexed { index, arg ->
+                if (command.getOrNull(index - 1) == "--api_key") "[redacted]" else arg
+            }
+            Log.d(TAG, "COMMAND: ${loggedCommand.joinToString(" ")}")
             Log.d(TAG, "DIR: $runtimeDir")
             Log.d(TAG, "LD_LIBRARY_PATH=${env["LD_LIBRARY_PATH"]}")
             Log.d(TAG, "DSP_LIBRARY_PATH=${env["DSP_LIBRARY_PATH"]}")

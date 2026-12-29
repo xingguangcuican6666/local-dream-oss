@@ -12,11 +12,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(SDCPP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../3rdparty/stable-diffusion.cpp")
 
-# The local Hexagon fixes (the VAE conv paths, the FastRPC mapping budget, the
-# DMA cache flushes and the v85 skeleton) are commits on our forks of
-# stable-diffusion.cpp and ggml, so the pinned submodules already carry them.
-# Nothing is patched into the working tree here; keep rebuilding from a clean
-# clone identical to the device build.
+include("${CMAKE_CURRENT_SOURCE_DIR}/ApplyPatches.cmake")
 
 set(GGML_HEXAGON ON CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
@@ -28,12 +24,14 @@ set(SD_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(PREBUILT_LIB_DIR "android_aarch64" CACHE STRING "" FORCE)
 
 add_subdirectory("${SDCPP_DIR}" sdcpp EXCLUDE_FROM_ALL)
+target_include_directories(ggml-hexagon PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_library(dit_engine SHARED DitEngine.cpp)
 
 target_include_directories(dit_engine PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../include"
     "${SDCPP_DIR}/include"
+    "${SDCPP_DIR}/ggml/include"
 )
 
 target_link_libraries(dit_engine PRIVATE stable-diffusion log)
