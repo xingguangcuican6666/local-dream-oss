@@ -1,19 +1,36 @@
 <div align="center">
 
-# Local Dream <img src="./assets/icon.png" width="32" alt="Local Dream">
+<img src="./assets/icon.png" width="96" alt="local dream oss">
 
-**Android Stable Diffusion with Snapdragon NPU acceleration**  
-_Also supports CPU/GPU inference_
+# local dream oss
 
-<img src="./assets/demo1.jpg" alt="App Demo" width="800">
+A chat-based image studio for Android. Generate and edit images on your device or connect to an OpenAI-compatible image API.
+
+[Download APKs](https://github.com/xingguangcuican6666/local-dream-oss/releases) · [Builds](https://github.com/xingguangcuican6666/local-dream-oss/actions) · [Report an issue](https://github.com/xingguangcuican6666/local-dream-oss/issues)
 
 </div>
 
-## About this Repo
+## Install
 
-This project is **now open sourced and completely free**. Hope you enjoy it!
+Choose **one** signed APK from the same release. Both variants target arm64 Android devices.
 
-If you like it, please consider [sponsor](#-support-this-project) this project.
+| Variant | APK | What it includes |
+| --- | --- | --- |
+| Basic | `LocalDream_armv8a_<version>.apk` | Standard image studio |
+| Filter | `LocalDream_armv8a_<version>_with_filter.apk` | The same studio with NSFW result filtering |
+
+For a test build, open the Android Build run for your branch or pull request and download the individual artifact for your variant.
+
+## Create and edit images
+
+1. **Choose a model.** Select an installed model or add an API profile with a base URL, model ID and key if required. Save multiple profiles to switch providers. When you select an external provider, it receives your prompt and any reference image.
+2. **Send a prompt.** Use **+** to attach a reference image and the sliders to adjust generation settings. Results appear in the conversation.
+3. **Refine the result.** Send a follow-up such as “Keep the composition and change the light to sunset.” The previous result becomes the reference image automatically. Remove the reference to start from text alone.
+4. **Revisit an idea.** Tap a sent prompt to select text. Long-press a message to copy it, reuse its settings or start a branch. Long-press a conversation in the sidebar to rename or delete it.
+
+Open **Gallery** to search images by prompt as you type. Open a result, choose **Edit**, then send a prompt to start a new conversation with that image.
+
+## Local model support
 
 > [!NOTE]
 > Currently focused on SD1.5 and SDXL models. SD2.1 is no longer maintained due to poor quality and limited popularity.
@@ -32,9 +49,15 @@ If you like it, please consider [sponsor](#-support-this-project) this project.
 
 For certain reasons, all guides and documentation have been moved to [Guide Site](https://ld-guide.chino.icu).
 
-## OpenAI Images API
+## Publishing releases
 
-Start a model in Local Dream and enable the OpenAI-compatible API. The base URL
+Push to `dev` or `main` after updating `versionName` or `versionCode` in `app/build.gradle.kts`, or run **Release** manually in GitHub Actions. The workflow creates a draft tagged `v<versionName>-<versionCode>`, runs Android Build and publishes after both signed APKs upload successfully. A failed build leaves the draft available for a retry on the same commit. Existing published versions are skipped.
+
+Signing uses the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`.
+
+## Serve the OpenAI Images API from your phone
+
+Start a model in local dream oss and enable the OpenAI-compatible API. The base URL
 on the device is `http://127.0.0.1:8081/v1`. From another device, enable LAN
 access and replace 127.0.0.1 with the phone's address. Use a trusted network.
 The optional Bearer key protects model and inference requests. Download links carry their own access tokens. Restart the backend
@@ -116,7 +139,7 @@ python tests/openai_sdk.py /tmp/local-dream-api -v
 
 ## Credits & Acknowledgments
 
-Local Dream is built on top of many excellent open-source projects. Sincere thanks to all the authors and contributors whose work made this project possible.
+local dream oss is built on top of many excellent open-source projects. Sincere thanks to all the authors and contributors whose work made this project possible.
 
 ### C++ Libraries
 
@@ -146,7 +169,7 @@ Local Dream is built on top of many excellent open-source projects. Sincere than
 
 ---
 
-## 💖 Support This Project
+## 💖 Support the upstream Local Dream project
 
 If you find Local Dream useful, please consider supporting its development:
 

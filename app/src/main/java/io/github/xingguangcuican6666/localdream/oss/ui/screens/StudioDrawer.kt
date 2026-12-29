@@ -39,7 +39,7 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
             ModalDrawerSheet(drawerState = drawer, modifier = Modifier.width(drawerWidth)) {
                 val moreLabel = stringResource(R.string.more_options)
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Local Dream OSS", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     IconButton({ close() }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
                 }
                 FilledTonalButton(
