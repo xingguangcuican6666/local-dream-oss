@@ -11,8 +11,18 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class StudioTurn(val result: HistoryItem, val source: File?)
-internal data class StudioChat(val id: String, val turns: List<StudioTurn>)
+internal data class StudioTurn(
+    val result: HistoryItem,
+    val source: File?,
+    val profileId: String? = null,
+    val apiSize: String? = null,
+    val remote: Boolean? = null,
+    val aspect: String? = null,
+)
+
+internal data class StudioChat(val id: String, val turns: List<StudioTurn>, val name: String? = null) {
+    val title get() = name ?: turns.first().result.params.prompt
+}
 
 // Store links to history, never duplicate generated bitmaps or prompts.
 internal class StudioChats(private val context: Context) {
@@ -24,10 +34,31 @@ internal class StudioChats(private val context: Context) {
             prefs.edit().putString("current", value).apply()
         }
 
-    fun append(chat: String, result: HistoryItem, source: File?) {
+    fun append(chat: String, turn: StudioTurn) {
         val turns = JSONArray(prefs.getString("chat:$chat", "[]"))
-        turns.put(JSONObject().put("id", result.id).put("source", source?.relativeTo(context.filesDir)?.path))
+        val link = JSONObject()
+            .put("id", turn.result.id)
+            .put("source", turn.source?.relativeTo(context.filesDir)?.path)
+            .put("profile", turn.profileId)
+            .put("size", turn.apiSize)
+            .put("remote", turn.remote)
+            .put("aspect", turn.aspect)
+        turns.put(link)
         prefs.edit().putString("chat:$chat", turns.toString()).apply()
+    }
+
+    fun rename(id: String, name: String) {
+        prefs.edit().putString("name:$id", name).apply()
+    }
+
+    fun fork(chat: String, through: Long, name: String): String {
+        val old = JSONArray(prefs.getString("chat:$chat", "[]"))
+        val end = (0 until old.length()).first { old.getJSONObject(it).getLong("id") == through }
+        val copy = JSONArray()
+        for (i in 0..end) copy.put(old.getJSONObject(i))
+        val id = UUID.randomUUID().toString()
+        prefs.edit().putString("chat:$id", copy.toString()).putString("name:$id", name).apply()
+        return id
     }
 
     suspend fun read(): List<StudioChat> = withContext(Dispatchers.IO) {
@@ -42,9 +73,17 @@ internal class StudioChats(private val context: Context) {
             val turns = links.mapNotNull { link ->
                 val item = results[link.getLong("id")] ?: return@mapNotNull null
                 val source = File(context.filesDir, link.optString("source")).takeIf { it.isFile }
-                StudioTurn(item, source)
+                StudioTurn(
+                    item,
+                    source,
+                    profileId = link.optString("profile").ifBlank { null },
+                    apiSize = if (link.has("size")) link.getString("size") else null,
+                    remote = if (link.has("remote")) link.getBoolean("remote") else null,
+                    aspect = link.optString("aspect").ifBlank { null },
+                )
             }
-            if (turns.isEmpty()) null else StudioChat(key.removePrefix("chat:"), turns)
+            val id = key.removePrefix("chat:")
+            if (turns.isEmpty()) null else StudioChat(id, turns, prefs.getString("name:$id", null))
         }.sortedByDescending { it.turns.last().result.timestamp }
     }
 
@@ -74,10 +113,18 @@ internal class StudioChats(private val context: Context) {
 
     fun remove(chat: String) {
         val links = JSONArray(prefs.getString("chat:$chat", "[]"))
-        for (i in 0 until links.length()) {
-            val file = File(context.filesDir, links.getJSONObject(i).optString("source"))
-            if (file.parentFile == uploads) file.delete()
+        // A branch can still use the original uploads. Only the last owner removes a file.
+        val retained = mutableSetOf<String>()
+        for ((key, value) in prefs.all) {
+            if (!key.startsWith("chat:") || key == "chat:$chat") continue
+            val other = JSONArray(value.toString())
+            for (index in 0 until other.length()) retained += other.getJSONObject(index).optString("source")
         }
-        prefs.edit().remove("chat:$chat").apply()
+        prefs.edit().remove("chat:$chat").remove("name:$chat").apply()
+        for (i in 0 until links.length()) {
+            val path = links.getJSONObject(i).optString("source")
+            val file = File(context.filesDir, path)
+            if (file.parentFile == uploads && path !in retained) file.delete()
+        }
     }
 }

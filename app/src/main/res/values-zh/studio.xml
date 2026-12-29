@@ -57,4 +57,14 @@
     <string name="studio_search_images">搜索提示词或负面提示词</string>
     <string name="studio_clear_search">清空搜索</string>
     <string name="studio_no_matches">没有匹配的图片</string>
+    <string name="studio_branch_title">分支 · %1$s</string>
+    <string name="studio_missing_model">原模型或 API 配置不可用，仍可单独复用提示词。</string>
+    <string name="studio_rename">重命名会话</string>
+    <string name="studio_title_label">会话名称</string>
+    <string name="studio_stop_question">停止本次生成并回到草稿？</string>
+    <string name="studio_select_text">选择文本</string>
+    <string name="studio_copy_text">复制全文</string>
+    <string name="studio_reuse_config">复用配置</string>
+    <string name="studio_reused">已回填本轮配置</string>
+    <string name="studio_fork">回到此轮并新建分支</string>
 </resources>

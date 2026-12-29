@@ -895,6 +895,23 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     }
 
     val chatsDrawer = rememberDrawerState(DrawerValue.Closed)
+    val canReturn = !library && !showSettingsDialog && !chatsDrawer.isOpen && studio.canGoBack
+    var confirmCancel by remember { mutableStateOf(false) }
+    BackHandler(canReturn || studio.running) {
+        if (studio.running) confirmCancel = true else studio.back()
+    }
+    if (confirmCancel && studio.running) {
+        ModelRunConfirmDialog(
+            title = stringResource(R.string.generating),
+            text = stringResource(R.string.studio_stop_question),
+            onConfirm = {
+                confirmCancel = false
+                studio.cancel()
+            },
+            onDismiss = { confirmCancel = false },
+        )
+    }
+    LaunchedEffect(studio.running) { if (!studio.running) confirmCancel = false }
     StudioDrawer(studio, chatsDrawer, !library && !studio.running && !studio.loading) {
         Scaffold(
             topBar = {
@@ -904,7 +921,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                             isSelectionMode -> pluralStringResource(R.plurals.selected_items, selectedModels.size, selectedModels.size)
                             library -> stringResource(R.string.available_models)
                             studio.gallery -> stringResource(R.string.studio_gallery)
-                            else -> studio.turns.firstOrNull()?.result?.params?.prompt ?: stringResource(R.string.studio_new)
+                            else -> studio.currentChat?.title ?: stringResource(R.string.studio_new)
                         }
                         StudioSwap(title) {
                             Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -912,8 +929,15 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     },
                     navigationIcon = {
                         if (!library) {
-                            IconButton({ scope.launch { chatsDrawer.open() } }, enabled = !studio.running && !studio.loading) {
-                                Icon(Icons.Default.Menu, stringResource(R.string.studio_chats))
+                            Row {
+                                if (studio.canGoBack) {
+                                    IconButton(studio::back, enabled = !studio.running && !studio.loading) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                                    }
+                                }
+                                IconButton({ scope.launch { chatsDrawer.open() } }, enabled = !studio.running && !studio.loading) {
+                                    Icon(Icons.Default.Menu, stringResource(R.string.studio_chats))
+                                }
                             }
                         }
                         if (library && !isSelectionMode) {

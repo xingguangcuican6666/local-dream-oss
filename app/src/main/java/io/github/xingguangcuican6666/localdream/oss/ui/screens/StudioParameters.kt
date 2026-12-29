@@ -29,7 +29,18 @@ internal fun Model.studioDefaults(): GenerationPrefs {
     }
 }
 
-internal suspend fun loadStudioParameters(context: Context, model: Model, remote: Boolean): Pair<GenerationPrefs, List<Resolution>> {
+internal fun GenerationPrefs.reusing(turn: StudioTurn): GenerationPrefs {
+    val p = turn.result.params
+    return copy(
+        negativePrompt = p.negativePrompt,
+        steps = p.steps.toFloat(), cfg = p.cfg, seed = p.seed?.toString().orEmpty(),
+        width = p.width, height = p.height, scheduler = p.scheduler, useOpenCL = p.useOpenCL,
+        denoiseStrength = p.denoiseStrength,
+        aspectRatio = turn.aspect ?: inferAspectRatioString(p.width, p.height),
+    )
+}
+
+internal suspend fun loadStudioParameters(context: Context, model: Model, remote: Boolean, reuse: StudioTurn? = null): Pair<GenerationPrefs, List<Resolution>> {
     val defaults = model.studioDefaults()
     val prefs = GenerationPreferences(context)
     val host = RemoteRepository.getInstance(context)
@@ -45,7 +56,8 @@ internal suspend fun loadStudioParameters(context: Context, model: Model, remote
         resolutions = (listOf(Resolution(512, 512)) + patches).distinct()
     }
     val saved = prefs.getPreferences(model.id).first()
-    val value = if (saved.hasSaved) saved else defaults.copy(prompt = model.defaults.prompt)
+    val initial = if (saved.hasSaved) saved else defaults.copy(prompt = model.defaults.prompt)
+    val value = if (reuse?.result?.modelId == model.id) initial.reusing(reuse) else initial
     val resetSize = model.usesFixedCanvas || value.width < 1 || value.height < 1 ||
         (resolutions.isNotEmpty() && Resolution(value.width, value.height) !in resolutions)
     val resolved = when {
@@ -57,7 +69,7 @@ internal suspend fun loadStudioParameters(context: Context, model: Model, remote
 }
 
 @Composable
-internal fun StudioParameters(model: Model, remote: Boolean, lastSeed: Long?, close: () -> Unit) {
+internal fun StudioParameters(model: Model, remote: Boolean, lastSeed: Long?, reuse: StudioTurn?, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { GenerationPreferences(context) }
@@ -70,7 +82,7 @@ internal fun StudioParameters(model: Model, remote: Boolean, lastSeed: Long?, cl
     var gpu by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     LaunchedEffect(model.id) {
-        val (params, options) = loadStudioParameters(context, model, remote)
+        val (params, options) = loadStudioParameters(context, model, remote, reuse)
         resolutions = options
         draft = params
     }

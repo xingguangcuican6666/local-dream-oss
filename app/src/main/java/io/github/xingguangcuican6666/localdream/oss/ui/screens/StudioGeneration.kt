@@ -14,6 +14,7 @@ import io.github.xingguangcuican6666.localdream.oss.data.GenerationMode
 import io.github.xingguangcuican6666.localdream.oss.data.GenerationPrefs
 import io.github.xingguangcuican6666.localdream.oss.data.Model
 import io.github.xingguangcuican6666.localdream.oss.data.RemoteRepository
+import io.github.xingguangcuican6666.localdream.oss.data.StudioTurn
 import io.github.xingguangcuican6666.localdream.oss.service.BackendService
 import io.github.xingguangcuican6666.localdream.oss.service.BackgroundGenerationService
 import io.github.xingguangcuican6666.localdream.oss.service.BackgroundGenerationService.GenerationState
@@ -29,7 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal data class StudioResult(val bitmap: Bitmap, val params: GenerationParameters)
+internal data class StudioResult(val bitmap: Bitmap, val params: GenerationParameters, val aspect: String? = null)
 
 internal class StudioGeneration(private val context: Context) {
     suspend fun run(
@@ -38,11 +39,12 @@ internal class StudioGeneration(private val context: Context) {
         imagesEnabled: Boolean,
         prompt: String,
         source: File?,
+        reuse: StudioTurn?,
         onProgress: (GenerationState.Progress) -> Unit,
     ): StudioResult {
         val host = RemoteRepository.getInstance(context)
         val client = if (remote) checkNotNull(host.client()) { context.getString(R.string.remote_select_failed) } else null
-        val (params, _) = loadStudioParameters(context, model, remote)
+        val (params, _) = loadStudioParameters(context, model, remote, reuse)
         val ratio = if (imagesEnabled) params.aspectRatio else "1:1"
         val target = computeAspectTargetSize(model.usesFixedCanvas, ratio) ?: (params.width to params.height)
         val mode = when {
@@ -116,6 +118,7 @@ internal class StudioGeneration(private val context: Context) {
                     width = result.bitmap.width, height = result.bitmap.height, runOnCpu = model.runOnCpu,
                     denoiseStrength = params.denoiseStrength, useOpenCL = params.useOpenCL, scheduler = params.scheduler, mode = mode,
                 ),
+                aspect = ratio,
             )
         } finally {
             withContext(NonCancellable) {

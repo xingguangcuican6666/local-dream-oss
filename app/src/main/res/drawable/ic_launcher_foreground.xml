@@ -1,58 +1,28 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="1024"
-    android:viewportHeight="1024">
-  <group android:scaleX="0.5"
-      android:scaleY="0.5"
-      android:translateX="256"
-      android:translateY="256">
-    <path
-        android:pathData="M178.3,830.8A128,384 80,0 1,934.6 697.4A128,384 80,0 1,178.3 830.8Z"
-        android:strokeWidth="72"
-        android:fillColor="#00000000">
-      <aapt:attr name="android:strokeColor">
-        <gradient
-            android:startX="177.8"
-            android:startY="622.5"
-            android:endX="934.6"
-            android:endY="622.5"
-            android:type="linear">
-          <item android:offset="0" android:color="#FFA18CD1"/>
-          <item android:offset="1" android:color="#FFFBC2EB"/>
-        </gradient>
-      </aapt:attr>
-    </path>
-    <path
-        android:pathData="M455.5,41.1c-22.9,-41.2 -47.1,-36.9 -54.5,9.6l-40.1,261.8c-6.9,46.4 -46.8,102.9 -87.5,125.7L42.5,565.1c-41.2,22.9 -36.9,47.1 9.6,54.5l259,41.7c46.5,7.4 103,47.4 125.7,88l128.9,232.5c22.9,41.2 47.1,36.9 54.5,-9.6l39.8,-260.7c6.9,-46.4 46.3,-102.8 87.5,-125.7l234.1,-129.1c41.2,-22.9 36.9,-47.1 -9.5,-54l-259.6,-39.5c-46.4,-6.9 -102.8,-46.3 -125.7,-87.5 -1.6,-0.2 -131.3,-234.7 -131.3,-234.7z">
-      <aapt:attr name="android:fillColor">
-        <gradient 
-            android:startX="14.2"
-            android:startY="12.8"
-            android:endX="1009.9"
-            android:endY="1010.1"
-            android:type="linear">
-          <item android:offset="0" android:color="#FFE0C3FC"/>
-          <item android:offset="1" android:color="#FF8EC5FC"/>
-        </gradient>
-      </aapt:attr>
-    </path>
-    <path
-        android:pathData="M934.6,697.4A128,384 80,0 1,178.3 830.8"
-        android:strokeWidth="72"
-        android:fillColor="#00000000">
-      <aapt:attr name="android:strokeColor">
-        <gradient 
-            android:startX="178.3"
-            android:startY="697.4"
-            android:endX="935.1"
-            android:endY="697.4"
-            android:type="linear">
-          <item android:offset="0" android:color="#FFA18CD1"/>
-          <item android:offset="1" android:color="#FFFBC2EB"/>
-        </gradient>
-      </aapt:attr>
-    </path>
-  </group>
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <group android:translateX="6" android:translateY="6">
+        <path
+            android:fillColor="#FFFDF9"
+            android:fillType="evenOdd"
+            android:pathData="M 37,76 C 27,76 22,70 22,62 C 22,56 25,51 31,49 C 30,43 31,34 34,30 C 36,27 42,31 48,36 C 52,35 56,35 60,36 C 65,32 71,27 74,31 C 77,35 78,44 77,49 C 83,51 86,56 86,62 C 86,70 80,76 71,76 C 65,76 60,75 54,79 C 51,81 46,83 43,82 C 42,81 45,78 45,76 Z" />
+        <path
+            android:fillColor="#D8D6FF"
+            android:fillType="evenOdd"
+            android:pathData="M 22,62 C 24,70 30,72 39,72 L 47,72 C 51,72 49,75 48,77 C 56,71 63,72 71,72 C 79,72 84,69 86,62 C 86,70 80,76 71,76 C 65,76 60,75 54,79 C 51,81 46,83 43,82 C 42,81 45,78 45,76 L 37,76 C 27,76 22,70 22,62 Z" />
+        <path
+            android:fillColor="#FFABB3"
+            android:fillType="evenOdd"
+            android:pathData="M 33,61 A 4,2.5 0,1 0,41 61 A 4,2.5 0,1 0,33 61 Z M 67,61 A 4,2.5 0,1 0,75 61 A 4,2.5 0,1 0,67 61 Z" />
+        <path
+            android:fillColor="#352953"
+            android:fillType="evenOdd"
+            android:pathData="M 35,53 C 35,51 37,50 38.5,52 C 40,54 42.5,54 44.5,52 C 46,50 48,51 48,53 C 47,59 36,59 35,53 Z M 60,53 C 60,51 62,50 63.5,52 C 65.5,54 68,54 69.5,52 C 71,50 73,51 73,53 C 72,59 61,59 60,53 Z M 49,58 C 50,57 51,58 51.5,59 C 52,60 53,60 54,58.5 C 55,60 56,60 56.5,59 C 57,58 58,57 59,58 C 61,60 57,65 54,62 C 51,65 47,60 49,58 Z" />
+        <path
+            android:fillColor="#FFE58A"
+            android:fillType="evenOdd"
+            android:pathData="M 54,20 C 55,20 55,24 57,25 C 58,26 61,26 61,27 C 61,28 58,28 57,29 C 55,30 55,34 54,34 C 53,34 53,30 51,29 C 50,28 47,28 47,27 C 47,26 50,26 51,25 C 53,24 53,20 54,20 Z" />
+    </group>
 </vector>

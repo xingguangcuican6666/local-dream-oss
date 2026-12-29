@@ -1,24 +1,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="1024"
-    android:viewportHeight="1024">
-    <group android:scaleX="0.5"
-        android:scaleY="0.5"
-        android:translateX="256"
-        android:translateY="256">
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <group android:translateX="6" android:translateY="6">
         <path
-            android:pathData="M178.3,830.8A128,384 80,0 1,934.6 697.4A128,384 80,0 1,178.3 830.8Z"
-            android:strokeWidth="72"
-            android:strokeColor="@android:color/white"
-            android:fillColor="#00000000"/>
-        <path
-            android:pathData="M455.5,41.1c-22.9,-41.2 -47.1,-36.9 -54.5,9.6l-40.1,261.8c-6.9,46.4 -46.8,102.9 -87.5,125.7L42.5,565.1c-41.2,22.9 -36.9,47.1 9.6,54.5l259,41.7c46.5,7.4 103,47.4 125.7,88l128.9,232.5c22.9,41.2 47.1,36.9 54.5,-9.6l39.8,-260.7c6.9,-46.4 46.3,-102.8 87.5,-125.7l234.1,-129.1c41.2,-22.9 36.9,-47.1 -9.5,-54l-259.6,-39.5c-46.4,-6.9 -102.8,-46.3 -125.7,-87.5 -1.6,-0.2 -131.3,-234.7 -131.3,-234.7z"
-            android:fillColor="@android:color/white"/>
-        <path
-            android:pathData="M934.6,697.4A128,384 80,0 1,178.3 830.8"
-            android:strokeWidth="72"
-            android:strokeColor="@android:color/white"
-            android:fillColor="#00000000"/>
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M 37,76 C 27,76 22,70 22,62 C 22,56 25,51 31,49 C 30,43 31,34 34,30 C 36,27 42,31 48,36 C 52,35 56,35 60,36 C 65,32 71,27 74,31 C 77,35 78,44 77,49 C 83,51 86,56 86,62 C 86,70 80,76 71,76 C 65,76 60,75 54,79 C 51,81 46,83 43,82 C 42,81 45,78 45,76 Z M 35,53 C 35,51 37,50 38.5,52 C 40,54 42.5,54 44.5,52 C 46,50 48,51 48,53 C 47,59 36,59 35,53 Z M 60,53 C 60,51 62,50 63.5,52 C 65.5,54 68,54 69.5,52 C 71,50 73,51 73,53 C 72,59 61,59 60,53 Z M 49,58 C 50,57 51,58 51.5,59 C 52,60 53,60 54,58.5 C 55,60 56,60 56.5,59 C 57,58 58,57 59,58 C 61,60 57,65 54,62 C 51,65 47,60 49,58 Z M 54,20 C 55,20 55,24 57,25 C 58,26 61,26 61,27 C 61,28 58,28 57,29 C 55,30 55,34 54,34 C 53,34 53,30 51,29 C 50,28 47,28 47,27 C 47,26 50,26 51,25 C 53,24 53,20 54,20 Z" />
     </group>
 </vector>

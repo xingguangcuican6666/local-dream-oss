@@ -57,4 +57,14 @@
     <string name="studio_search_images">Search prompts and negative prompts</string>
     <string name="studio_clear_search">Clear search</string>
     <string name="studio_no_matches">No matching images</string>
+    <string name="studio_branch_title">Branch · %1$s</string>
+    <string name="studio_missing_model">The original model or API profile is unavailable. You can still reuse the prompt.</string>
+    <string name="studio_rename">Rename conversation</string>
+    <string name="studio_title_label">Conversation title</string>
+    <string name="studio_stop_question">Stop this generation and return to the draft?</string>
+    <string name="studio_select_text">Select text</string>
+    <string name="studio_copy_text">Copy full text</string>
+    <string name="studio_reuse_config">Reuse settings</string>
+    <string name="studio_reused">Settings restored for this draft</string>
+    <string name="studio_fork">Branch from this turn</string>
 </resources>
