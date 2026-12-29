@@ -1,0 +1,27 @@
+--- a/src/model_loader.cpp
++++ b/src/model_loader.cpp
+@@ -1167,3 +1167,24 @@
++                    // The synchronous backend setter consumes these bytes before
++                    // returning. Keep the mapping alive and retain the original
++                    // staging path for conversions, unaligned data and archives.
++                    if (mmapped && !is_zip && dst_tensor->buffer &&
++                        !ggml_backend_buffer_is_host(dst_tensor->buffer) &&
++                        !tensor_storage.is_f64 && !tensor_storage.is_i64 &&
++                        tensor_storage.type == dst_tensor->type &&
++                        nbytes_to_read == ggml_nbytes(dst_tensor) &&
++                        tensor_storage.offset % 32 == 0 &&
++                        tensor_storage.offset < mmapped->size() &&
++                        nbytes_to_read <= mmapped->size() - tensor_storage.offset) {
++                        t0 = ggml_time_ms();
++                        {
++                            std::lock_guard<std::mutex> lock(backend_tensor_set_mutex);
++                            ggml_backend_tensor_set(dst_tensor, mmapped->data() + tensor_storage.offset,
++                                                    0, nbytes_to_read);
++                        }
++                        copy_to_backend_time_ms.fetch_add(ggml_time_ms() - t0);
++                        bytes_processed.fetch_add(nbytes_to_read);
++                        continue;
++                    }
+                     char* read_buf    = nullptr;
+                     char* target_buf  = nullptr;
+                     char* convert_buf = nullptr;
