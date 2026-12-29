@@ -137,6 +137,14 @@ python tests/openai_sdk.py /tmp/local-dream-api -v
 
 </details>
 
+## Licensing
+
+- **Local Dream OSS changes.** Original additions and modifications by the Local Dream OSS maintainers are licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE-PolyForm-Noncommercial-1.0.0.txt) (`PolyForm-Noncommercial-1.0.0`). These include the chat-based image studio, gallery search, external model profiles and the cloud icon.
+- **Upstream work.** Material from [xororz/local-dream](https://github.com/xororz/local-dream) remains under [CC BY-NC 4.0](LICENSE). In files containing both upstream material and our changes, PolyForm applies only to our original contributions.
+- **Third-party material.** Libraries, models and other third-party assets retain their respective licenses.
+
+When redistributing the combined project, include both license texts and preserve applicable attribution, modification and third-party notices.
+
 ## Credits & Acknowledgments
 
 Local Dream OSS is based on [Local Dream](https://github.com/xororz/local-dream). Thank you to **xororz** and the upstream contributors for building the original Android app and its on-device image generation engine.
