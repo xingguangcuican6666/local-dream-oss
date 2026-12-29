@@ -120,15 +120,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ steps.build.outputs.id }}
         run: |
-          artifact=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
-            --jq '[.artifacts[] | select(.name == "local-dream-release-artifacts")][0].id // empty')
-          if [ -z "${artifact}" ]; then
-            echo "Android Build ${RUN_ID} has no signed release artifacts" >&2
-            exit 1
-          fi
           mkdir -p dist
-          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact}/zip" > "${RUNNER_TEMP}/release.zip"
-          unzip -q "${RUNNER_TEMP}/release.zip" -d dist
+          for flavor in basic filter; do
+            gh run download "${RUN_ID}" --name "local-dream-${flavor}-release" --dir "dist/${flavor}"
+            test "$(find "dist/${flavor}" -name '*.apk' | wc -l)" -eq 1
+          done
           find dist -name '*.apk'
 
       - name: Publish the release
