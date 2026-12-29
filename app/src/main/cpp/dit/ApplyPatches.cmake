@@ -66,3 +66,6 @@ apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-text-cache.pat
 
 # Retain graph use counts so the backend can fuse single-consumer operations.
 apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-segment-uses.patch" "${SDCPP_DIR}")
+
+# Use native packed CPU matmul when HTP lacks a text projection kernel.
+apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-cpu-projections.patch" "${SDCPP_DIR}")
