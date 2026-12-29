@@ -56,6 +56,7 @@ import io.github.xingguangcuican6666.localdream.oss.service.ModelDownloadService
 import io.github.xingguangcuican6666.localdream.oss.ui.components.BlockingProgressOverlay
 import io.github.xingguangcuican6666.localdream.oss.ui.components.SmoothCircularWavyProgressIndicator
 import io.github.xingguangcuican6666.localdream.oss.ui.theme.Motion
+import io.github.xingguangcuican6666.localdream.oss.utils.LocalNetworkPermission
 import io.github.xingguangcuican6666.localdream.oss.utils.UPSCALER_NATIVE_SCALE
 import io.github.xingguangcuican6666.localdream.oss.utils.performUpscale
 import io.github.xingguangcuican6666.localdream.oss.utils.saveImage
@@ -95,13 +96,11 @@ fun UpscaleScreen(navController: NavController, modifier: Modifier = Modifier) {
     var showUpscalerDialog by remember { mutableStateOf(false) }
     val upscalerRepository = remember { UpscalerRepository.getInstance(context) }
     val remoteRepository = remember { RemoteRepository.getInstance(context) }
-    // Connected-device mode snapshot at entry: the host runs its native
-    // backend in upscaler mode and does the actual work; this device never
-    // spawns a local process. restore() first so a process-recreated entry
-    // doesn't misread a saved connection as local mode.
-    val isRemote = remember {
-        remoteRepository.restore()
-        remoteRepository.isActive
+    // Never fall back to a local process while a saved host needs permission.
+    val isRemote = remember { remoteRepository.isActive }
+    if (isRemote && remoteRepository.requiresLan && !rememberLocalNetworkGranted()) {
+        RemotePermissionScreen(navController, modifier)
+        return
     }
     val remoteClient = remember { if (isRemote) remoteRepository.client() else null }
     val backendHost = remoteClient?.generationHost
@@ -187,8 +186,18 @@ fun UpscaleScreen(navController: NavController, modifier: Modifier = Modifier) {
                     return@launch
                 }
 
-                val listenOnAll = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                    .getBoolean("listen_on_all_addresses", false)
+                val listenOnAllRequested = context.getSharedPreferences(
+                    "app_prefs",
+                    Context.MODE_PRIVATE,
+                ).getBoolean("listen_on_all_addresses", false)
+                val listenOnAll = listenOnAllRequested &&
+                    LocalNetworkPermission.isGranted(context)
+                if (listenOnAllRequested && !listenOnAll) {
+                    Log.w(
+                        "UpscaleScreen",
+                        "LAN listen requested without permission; binding localhost only",
+                    )
+                }
                 var command = listOf(
                     executableFile.absolutePath,
                     "--upscaler_mode",

@@ -15,6 +15,7 @@
     <string name="openai_compat_api_hint">Expose `/v1/images/generations` and `/v1/images/edits` alongside the existing backend API.</string>
     <string name="openai_api_key">OpenAI API key</string>
     <string name="openai_api_key_hint">Optional. Leave blank for anonymous access, or set a key to require `Authorization: Bearer &lt;key&gt;` on the OpenAI-compatible routes.</string>
+    <string name="listen_on_all_addresses_blocked">Local access only. Allow Nearby devices to restore LAN access.</string>
     <string name="tag_autocomplete">Tag autocomplete</string>
     <string name="tag_autocomplete_hint">Suggest and correct tags while you type prompts</string>
     <string name="tag_alias_label">Alias</string>
@@ -42,6 +43,8 @@
     <string name="anima_lowram_hint">For Anima only: load each model on demand and free it after use. Required on devices with less than 16GB RAM. Disables in-progress preview.</string>
     <string name="anima_seq_dit">Anima DiT sequential loading</string>
     <string name="anima_seq_dit_hint">Only with Anima low RAM mode: never keep both DiT halves in memory at the same time. Enable this if you have 12GB RAM but Anima low RAM mode still cannot run. Slower per step.</string>
+    <string name="dit_lowram">DiT low memory mode</string>
+    <string name="dit_lowram_hint">For DiT models on 8 Gen 2 / 8 Gen 3: load each model on demand and free it after use instead of keeping the DiT loaded. Turn on if generation crashes at large sizes or on the second run. Each generation reloads the DiT, so it takes a few seconds longer.</string>
     <string name="captured_logs_title">Captured logs</string>
     <string name="log_saved">Saved to %1$s</string>
     <string name="log_save_failed">Failed to save log</string>
@@ -272,8 +275,8 @@
     <!-- Custom Model -->
     <string name="add_custom_model">Add Custom Model</string>
     <string name="add_custom_npu_model">Import Model ZIP</string>
-    <string name="add_custom_dit_model">Import DiT Model</string>
-    <string name="custom_dit_model_hint">Imports an existing DiT package from a folder or ZIP: the diffusion weights (dit.safetensors / dit.gguf), the text encoder (llm.gguf, plus llm_vision.gguf and the Qwen3 tokenizer.json for image-editing kinds), and the VAE (vae.safetensors). Files are matched by name, so a stable-diffusion.cpp layout such as diffusion_models/*.gguf, text_encoders/*.gguf and vae/ae.safetensors is recognised too.</string>
+    <string name="add_custom_dit_model_package">Import DiT Model</string>
+    <string name="custom_dit_model_hint_package">Imports an existing DiT package from a folder or ZIP: the diffusion weights (dit.safetensors / dit.gguf), the text encoder (llm.gguf, plus llm_vision.gguf and the Qwen3 tokenizer.json for image-editing kinds), and the VAE (vae.safetensors). Files are matched by name, so a stable-diffusion.cpp layout such as diffusion_models/*.gguf, text_encoders/*.gguf and vae/ae.safetensors is recognised too.</string>
     <string name="custom_dit_model_kind">DiT architecture</string>
     <string name="custom_dit_model_files">Model files</string>
     <string name="custom_dit_model_files_optional">Optional files</string>
@@ -470,6 +473,19 @@
     <string name="qwen_image_2_1_description">FP8 DiT with Qwen3-VL-8B, 20 steps.</string>
     <string name="qwen_image_2_1_turbo_description">FP8 DiT with Qwen3-VL-8B, 8 steps.</string>
     <string name="krea_2_turbo_description">12B DiT, 8 steps.</string>
+    <string name="anima_turbo_description">2B anime DiT with Qwen3 0.6B, 8 steps. Non-commercial license.</string>
+    <string name="anima_turbo_gptaq_description">Higher quality. INT4 (GPTAQ) 2B anime DiT with Qwen3 0.6B, 8 steps. Non-commercial license.</string>
+    <string name="anima_turbo_gptq_description">Stable. INT4 (GPTQ) 2B anime DiT with Qwen3 0.6B, 8 steps. Non-commercial license.</string>
+    <string name="add_custom_dit_model">Add DiT Model</string>
+    <string name="custom_dit_model_hint">Select the DiT weights (.safetensors or .gguf) and matching files. The app can reuse compatible files from installed models. For Klein, select the text encoder and tokenizer yourself.</string>
+    <string name="custom_dit_invalid_name">Choose a valid model name without path separators.</string>
+    <string name="custom_dit_incomplete_file">%1$s is empty or incomplete.</string>
+    <string name="custom_dit_model_type">Model type</string>
+    <string name="custom_dit_weights">DiT weights</string>
+    <string name="custom_dit_convrot">ConvRot INT4 weights (Snapdragon 8 Gen 2/3)</string>
+    <string name="custom_dit_reuse_from">Reusing from %s</string>
+    <string name="custom_dit_file_required">Required</string>
+    <string name="custom_dit_copying">Copying model files…</string>
     <string name="flux_edit">Edit</string>
     <string name="flux_base_image">Base</string>
     <string name="flux_reference_images">Reference</string>
@@ -513,6 +529,8 @@
     <string name="remote_host_notify">Local Dream can be controlled from your local network</string>
     <string name="remote_screen_shield">Black screen (stay awake)</string>
     <string name="remote_screen_shield_exit">Tap to exit</string>
+    <string name="remote_local_network_permission_required">Allow Nearby devices in app settings to use the local network.</string>
+    <string name="open_settings">Open settings</string>
     <string name="ultrafix_import_action">Import local image</string>
     <string name="ultrafix_import_title">Import image for UltraFix</string>
     <string name="ultrafix_import_requirement">Long side up to %1$d. UltraFix needs the long side above 1024 and the short side at least %2$d; smaller imports can be upscaled first.</string>

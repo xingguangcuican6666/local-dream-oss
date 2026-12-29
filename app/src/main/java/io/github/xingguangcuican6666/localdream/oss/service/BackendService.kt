@@ -11,6 +11,7 @@ import io.github.xingguangcuican6666.localdream.oss.data.DitEngine
 import io.github.xingguangcuican6666.localdream.oss.data.DitResolution
 import io.github.xingguangcuican6666.localdream.oss.data.Model
 import io.github.xingguangcuican6666.localdream.oss.data.ModelStorage
+import io.github.xingguangcuican6666.localdream.oss.utils.LocalNetworkPermission
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -91,7 +92,8 @@ class BackendService : Service() {
 
         // --type values served by the downloadable DiT engine.
         fun isDitBackend(backendType: String): Boolean = backendType == "zimage" ||
-            backendType == "klein" || backendType == "qwen21" || backendType == "krea2turbo"
+            backendType == "klein" || backendType == "qwen21" || backendType == "krea2turbo" ||
+            backendType == "animadit"
 
         // One reused dir, stamped with the SDK it holds. Per-file copying only
         // refreshes libs whose size changed, so an SDK bump would otherwise
@@ -230,9 +232,13 @@ class BackendService : Service() {
         // persisted flag: a crash can never leave a stale "expose the port"
         // bit behind, and a config-equality check below forces a restart when
         // the bind address requirement changes.
-        val listenOnAll = getSharedPreferences("app_prefs", MODE_PRIVATE)
+        val listenOnAllRequested = getSharedPreferences("app_prefs", MODE_PRIVATE)
             .getBoolean("listen_on_all_addresses", false) ||
             RemoteHostService.isRunning.value
+        val listenOnAll = listenOnAllRequested && LocalNetworkPermission.isGranted(this)
+        if (listenOnAllRequested && !listenOnAll) {
+            Log.w(TAG, "LAN listen requested without permission; binding localhost only")
+        }
         return BackendConfig(modelId, backendType, width, height, listenOnAll)
     }
 
@@ -535,6 +541,11 @@ class BackendService : Service() {
                 command += listOf("--lib_dir", ditEngineDir.absolutePath)
                 if (File(modelsDir, DitEngine.CONVROT_DIT).isFile) {
                     command += "--dit_convrot"
+                    // ConvRot keeps the DiT resident (te=disk). The low-memory
+                    // toggle switches to all=disk so each stage is freed after use.
+                    if (preferences.getBoolean("dit_lowram", false)) {
+                        command += "--lowram"
+                    }
                 }
                 // The DiT engine lives in nativeLibraryDir, while the shared
                 // /upscale endpoint needs the extracted QNN runtime. Keep the

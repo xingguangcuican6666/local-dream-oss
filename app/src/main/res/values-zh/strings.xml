@@ -15,6 +15,7 @@
     <string name="openai_compat_api_hint">在保留现有后端接口的同时，额外开放 `/v1/images/generations` 和 `/v1/images/edits`。</string>
     <string name="openai_api_key">OpenAI API Key</string>
     <string name="openai_api_key_hint">可选。留空则无需认证；填写后，OpenAI 兼容路由需要携带 `Authorization: Bearer &lt;key&gt;`。</string>
+    <string name="listen_on_all_addresses_blocked">目前仅限本机访问。允许访问「附近的设备」后将恢复局域网访问。</string>
     <string name="tag_autocomplete">Tag 联想</string>
     <string name="tag_autocomplete_hint">输入提示词时联想并纠正 tag</string>
     <string name="tag_alias_label">别名</string>
@@ -40,6 +41,8 @@
     <string name="anima_lowram_hint">仅 Anima 生效：按需加载每个模型，用完即释放。小于 16GB 内存的设备建议开启。开启后将禁用生成过程预览。</string>
     <string name="anima_seq_dit">Anima DiT 轮流加载</string>
     <string name="anima_seq_dit_hint">仅在 Anima 低内存模式下生效：不再让 DiT 的两块同时驻留内存。如果你有 12GB 内存但 Anima 低内存模式仍无法运行，请开启此选项。每步速度会变慢。</string>
+    <string name="dit_lowram">DiT 低内存模式</string>
+    <string name="dit_lowram_hint">仅适用于 8 Gen 2 / 8 Gen 3 上的 DiT 模型：不再让 DiT 常驻，每个模型按需加载、用完即释放。如果在大尺寸或第二次生成时崩溃，请开启此选项。每次生成都会重新加载 DiT，因此会慢几秒。</string>
     <string name="captured_logs_title">已收集的日志</string>
     <string name="log_saved">已保存到 %1$s</string>
     <string name="log_save_failed">日志保存失败</string>
@@ -262,8 +265,8 @@
     <!-- Custom Model -->
     <string name="add_custom_model">添加自定义模型</string>
     <string name="add_custom_npu_model">导入模型 ZIP</string>
-    <string name="add_custom_dit_model">导入 DiT 模型</string>
-    <string name="custom_dit_model_hint">从文件夹或 ZIP 导入完整的 DiT 模型包：扩散权重（dit.safetensors / dit.gguf）、文本编码器（llm.gguf，图像编辑类还需 llm_vision.gguf 与 Qwen3 的 tokenizer.json）以及 VAE（vae.safetensors）。文件按名称自动匹配，也兼容 stable-diffusion.cpp 的 diffusion_models/*.gguf、text_encoders/*.gguf、vae/ae.safetensors 目录结构。</string>
+    <string name="add_custom_dit_model_package">导入 DiT 模型</string>
+    <string name="custom_dit_model_hint_package">从文件夹或 ZIP 导入完整的 DiT 模型包：扩散权重（dit.safetensors / dit.gguf）、文本编码器（llm.gguf，图像编辑类还需 llm_vision.gguf 与 Qwen3 的 tokenizer.json）以及 VAE（vae.safetensors）。文件按名称自动匹配，也兼容 stable-diffusion.cpp 的 diffusion_models/*.gguf、text_encoders/*.gguf、vae/ae.safetensors 目录结构。</string>
     <string name="custom_dit_model_kind">DiT 架构</string>
     <string name="custom_dit_model_files">模型文件</string>
     <string name="custom_dit_model_files_optional">可选文件</string>
@@ -459,6 +462,19 @@
     <string name="qwen_image_2_1_description">FP8 DiT + Qwen3-VL-8B，20 步。</string>
     <string name="qwen_image_2_1_turbo_description">FP8 DiT + Qwen3-VL-8B，8 步。</string>
     <string name="krea_2_turbo_description">12B DiT，8 步。</string>
+    <string name="anima_turbo_description">2B 动漫 DiT + Qwen3 0.6B，8 步。非商业许可。</string>
+    <string name="anima_turbo_gptaq_description">画质更高。INT4 (GPTAQ) 2B 动漫 DiT + Qwen3 0.6B，8 步。非商业许可。</string>
+    <string name="anima_turbo_gptq_description">更稳定。INT4 (GPTQ) 2B 动漫 DiT + Qwen3 0.6B，8 步。非商业许可。</string>
+    <string name="add_custom_dit_model">添加 DiT 模型</string>
+    <string name="custom_dit_model_hint">选择 DiT 权重（.safetensors 或 .gguf）及配套文件。可复用已安装模型的兼容文件。Klein 的文本编码器和分词器需手动选择。</string>
+    <string name="custom_dit_invalid_name">请输入有效的模型名称，不要包含路径分隔符。</string>
+    <string name="custom_dit_incomplete_file">%1$s 为空或不完整。</string>
+    <string name="custom_dit_model_type">模型类型</string>
+    <string name="custom_dit_weights">DiT 权重</string>
+    <string name="custom_dit_convrot">ConvRot INT4 权重 (Snapdragon 8 Gen 2/3)</string>
+    <string name="custom_dit_reuse_from">复用自 %s</string>
+    <string name="custom_dit_file_required">必需</string>
+    <string name="custom_dit_copying">正在复制模型文件…</string>
     <string name="flux_edit">编辑</string>
     <string name="flux_base_image">底图</string>
     <string name="flux_reference_images">参考图</string>
@@ -502,6 +518,8 @@
     <string name="remote_host_notify">Local Dream 可被局域网内设备控制</string>
     <string name="remote_screen_shield">纯黑屏幕（保持运行）</string>
     <string name="remote_screen_shield_exit">轻触退出</string>
+    <string name="remote_local_network_permission_required">请在应用设置中允许访问「附近的设备」，以使用局域网。</string>
+    <string name="open_settings">打开设置</string>
     <string name="ultrafix_import_action">导入本机图片</string>
     <string name="ultrafix_import_title">导入图片进行 UltraFix</string>
     <string name="ultrafix_import_requirement">长边最大 %1$d。UltraFix 需要长边大于 1024 且短边不小于 %2$d；较小的图片导入后可先超分。</string>
