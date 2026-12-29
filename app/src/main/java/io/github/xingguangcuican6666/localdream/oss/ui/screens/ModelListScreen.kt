@@ -283,8 +283,10 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     var renameTarget by remember { mutableStateOf<Model?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollBehavior =
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    var library by rememberSaveable { mutableStateOf(false) }
+    val studio = androidx.lifecycle.viewmodel.compose.viewModel<StudioState>()
+    BackHandler(library && !isSelectionMode) { library = false }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var showFileManagerDialog by remember { mutableStateOf(false) }
@@ -894,11 +896,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = {
                     Column {
                         Text(
-                            text = "Local Dream✨",
+                            text = if (library) stringResource(R.string.available_models) else stringResource(R.string.studio_title),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -910,7 +912,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                     selectedModels.size,
                                 )
                             } else {
-                                stringResource(R.string.available_models)
+                                "Local Dream"
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -930,6 +932,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     }
                 },
                 actions = {
+                    if (!isSelectionMode) {
+                        IconButton(onClick = { navController.navigate(Screen.History.route) }) {
+                            Icon(Icons.Default.History, stringResource(R.string.history_tab))
+                        }
+                    }
                     if (isSelectionMode) {
                         if (selectedModels.isNotEmpty()) {
                             // Left to right: pin, rename (single custom only), delete.
@@ -997,16 +1004,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                     showHelpDialog = true
                                 },
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.history_tab)) },
-                                leadingIcon = {
-                                    Icon(Icons.Default.History, contentDescription = null)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    navController.navigate(Screen.History.route)
-                                },
-                            )
                             // In connected-device mode the standalone upscale
                             // page runs on the host's NPU, so it is offered
                             // when the host has an upscaler installed; locally
@@ -1054,6 +1051,24 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                 scrollBehavior = scrollBehavior,
             )
         },
+        bottomBar = {
+            if (!isSelectionMode) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = !library,
+                        onClick = { library = false },
+                        icon = { Icon(Icons.Default.Create, null) },
+                        label = { Text(stringResource(R.string.studio_title)) },
+                    )
+                    NavigationBarItem(
+                        selected = library,
+                        onClick = { library = true },
+                        icon = { Icon(Icons.Default.List, null) },
+                        label = { Text(stringResource(R.string.available_models)) },
+                    )
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
@@ -1073,6 +1088,25 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     onDisconnect = { remoteRepository.disconnect() },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
+            }
+            if (!library) {
+                Studio(
+                    studio,
+                    (cpuModels + npuModels + ditModels).filter {
+                        remoteActive || (it.isDownloaded && (it.runOnCpu || it.isCustom || Model.isDeviceSupported()))
+                    },
+                    remoteActive,
+                    onLibrary = { library = true },
+                    onHistory = { navController.navigate(Screen.History.route) },
+                ) { model ->
+                    if (remoteActive && !remoteRepository.online) {
+                        scope.launch { snackbarHostState.showSnackbar(msgRemoteOffline) }
+                    } else {
+                        navController.navigate(Screen.ModelRun.createRoute(model.id, remote = remoteActive))
+                        navController.currentBackStackEntry?.savedStateHandle?.set("studioPrompt", studio.prompt)
+                    }
+                }
+                return@Column
             }
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,

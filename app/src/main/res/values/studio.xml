@@ -1,0 +1,17 @@
+<resources>
+    <string name="studio_title">Studio</string>
+    <string name="studio_host">Linked device</string>
+    <string name="studio_device">On device</string>
+    <string name="studio_prompt">Prompt</string>
+    <string name="studio_hint">Describe the scene, lighting and style…</string>
+    <string name="studio_generate">Generate image</string>
+    <string name="studio_next">Review settings and generate</string>
+    <string name="studio_model">Model ID</string>
+    <string name="studio_notice">Your prompt goes to this provider. The optional key stays in memory until you change the URL or close this session.</string>
+    <string name="studio_plain">HTTP sends the prompt and key without encryption.</string>
+    <string name="studio_auto">Default image size</string>
+    <string name="studio_reuse">Tap an image to reuse its prompt.</string>
+    <string name="studio_save_error">Could not save the image to history.</string>
+    <string name="studio_error">Check the URL, connection and image response format.</string>
+    <string name="studio_http">Request failed (HTTP %1$d). Check the key, model and size.</string>
+</resources>

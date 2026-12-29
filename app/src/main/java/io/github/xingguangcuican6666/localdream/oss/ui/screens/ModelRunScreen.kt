@@ -200,6 +200,7 @@ fun ModelRunScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
     isRemote: Boolean = false,
+    studioEntry: androidx.lifecycle.SavedStateHandle? = null,
 ) {
     val context = LocalContext.current
     val remoteRepository = remember { RemoteRepository.getInstance(context) }
@@ -1407,7 +1408,8 @@ fun ModelRunScreen(
             val isFirstRun = !prefs.hasSaved
             val defaults = model.defaults
 
-            promptField.replaceText(if (isFirstRun) defaults.prompt else prefs.prompt)
+            val studioPrompt = studioEntry?.remove<String>("studioPrompt")
+            promptField.replaceText(studioPrompt?.takeIf { it.isNotBlank() } ?: if (isFirstRun) defaults.prompt else prefs.prompt)
             negativePromptField.replaceText(
                 if (isFirstRun) defaults.negativePrompt else prefs.negativePrompt,
             )
