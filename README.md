@@ -139,7 +139,7 @@ python tests/openai_sdk.py /tmp/local-dream-api -v
 
 ## Credits & Acknowledgments
 
-Local Dream OSS is built on top of many excellent open-source projects. Sincere thanks to all the authors and contributors whose work made this project possible.
+Local Dream OSS is based on [Local Dream](https://github.com/xororz/local-dream). Thank you to **xororz** and the upstream contributors for building the original Android app and its on-device image generation engine.
 
 ### C++ Libraries
 
@@ -166,24 +166,3 @@ Local Dream OSS is built on top of many excellent open-source projects. Sincere 
 - **[xinntao/Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)** - Image upscaling
 - **[Kim2091/UltraSharpV2](https://huggingface.co/Kim2091/UltraSharpV2)** - Image upscaling
 - **[bhky/opennsfw2](https://github.com/bhky/opennsfw2)** - NSFW content filtering
-
----
-
-## 💖 Support the upstream Local Dream project
-
-If you find Local Dream useful, please consider supporting its development:
-
-### What Your Support Helps With:
-
-- **Additional Models** - More AI model integrations
-- **New Features** - Enhanced functionality and capabilities
-- **Bug Fixes** - Continuous improvement and maintenance
-
-<a href="https://ko-fi.com/xororz">
-    <img height="36" style="border:0px;height:36px;" src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" border="0" alt="Buy Me a Coffee at ko-fi.com" />
-</a>
-<a href="https://afdian.com/a/xororz">
-    <img height="36" style="border-radius:12px;height:36px;" src="https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.jpg" alt="在爱发电支持我" />
-</a>
-
-Your sponsorship helps maintain and improve Local Dream for everyone!
