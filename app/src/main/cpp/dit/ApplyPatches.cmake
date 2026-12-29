@@ -63,3 +63,6 @@ apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-loader-wakeup.
 
 # Keep one bounded, encoder-local text embedding for repeated txt2img requests.
 apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-text-cache.patch" "${SDCPP_DIR}")
+
+# Retain graph use counts so the backend can fuse single-consumer operations.
+apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-segment-uses.patch" "${SDCPP_DIR}")
