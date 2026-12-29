@@ -45,4 +45,13 @@
     <string name="studio_search">Search models</string>
     <string name="studio_notice">The service receives your prompt and reference image. Changing the address clears the key.</string>
     <string name="studio_tune">Generation settings</string>
+    <string name="studio_gallery">Gallery</string>
+    <string name="studio_no_images">Images you generate will appear here</string>
+    <string name="studio_rotate">Rotate</string>
+    <string name="studio_mirror">Mirror</string>
+    <string name="studio_annotate">Draw</string>
+    <string name="studio_crop">Crop</string>
+    <string name="studio_use_edit">Edit</string>
+    <string name="studio_new_reference">Reference for a new chat</string>
+    <string name="studio_return_chat">Back to chat</string>
 </resources>

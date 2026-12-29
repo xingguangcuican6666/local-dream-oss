@@ -903,6 +903,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                         val title = when {
                             isSelectionMode -> pluralStringResource(R.plurals.selected_items, selectedModels.size, selectedModels.size)
                             library -> stringResource(R.string.available_models)
+                            studio.gallery -> stringResource(R.string.studio_gallery)
                             else -> studio.turns.firstOrNull()?.result?.params?.prompt ?: stringResource(R.string.studio_new)
                         }
                         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -934,8 +935,18 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                     Icon(Icons.Default.Layers, stringResource(R.string.available_models))
                                 }
                             }
-                            IconButton(enabled = !studio.running, onClick = { navController.navigate(Screen.History.route) }) {
-                                Icon(Icons.Default.History, stringResource(R.string.history_tab))
+                            if (library) {
+                                IconButton(onClick = { navController.navigate(Screen.History.route) }) {
+                                    Icon(Icons.Default.History, stringResource(R.string.history_tab))
+                                }
+                            } else {
+                                IconButton(enabled = !studio.running && !studio.loading, onClick = { studio.browse(!studio.gallery) }) {
+                                    if (studio.gallery) {
+                                        Icon(Icons.Default.ChatBubbleOutline, stringResource(R.string.studio_return_chat))
+                                    } else {
+                                        Icon(Icons.Default.PhotoLibrary, stringResource(R.string.studio_gallery))
+                                    }
+                                }
                             }
                         }
                         if (isSelectionMode) {
@@ -1005,6 +1016,16 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                         showHelpDialog = true
                                     },
                                 )
+                                if (!library) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.history_tab)) },
+                                        leadingIcon = { Icon(Icons.Default.History, null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            navController.navigate(Screen.History.route)
+                                        },
+                                    )
+                                }
                                 // In connected-device mode the standalone upscale
                                 // page runs on the host's NPU, so it is offered
                                 // when the host has an upscaler installed; locally

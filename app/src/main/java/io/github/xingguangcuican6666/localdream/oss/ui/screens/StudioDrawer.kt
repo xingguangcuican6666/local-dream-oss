@@ -1,5 +1,6 @@
 package io.github.xingguangcuican6666.localdream.oss.ui.screens
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,9 +32,11 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
         drawerState = drawer,
         gesturesEnabled = enabled,
         drawerContent = {
-            ModalDrawerSheet(drawerState = drawer) {
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Local Dream", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            val half = LocalConfiguration.current.screenWidthDp.dp / 2
+            ModalDrawerSheet(drawerState = drawer, modifier = Modifier.width(half)) {
+                val deleteLabel = stringResource(R.string.studio_remove)
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Local Dream", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     IconButton({ close() }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
                 }
                 FilledTonalButton(
@@ -40,34 +44,46 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
                         state.switch()
                         close()
                     },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(8.dp),
                 ) {
-                    Icon(Icons.Default.Add, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.studio_new))
+                    Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.studio_new), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                HorizontalDivider()
-                Text(stringResource(R.string.studio_chats), Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge)
-                LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton({
+                    state.browse(true)
+                    close()
+                }, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.PhotoLibrary, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.studio_gallery))
+                }
+                HorizontalDivider(Modifier.padding(10.dp))
+                Text(stringResource(R.string.studio_chats), Modifier.padding(start = 14.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge)
+                LazyColumn(contentPadding = PaddingValues(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(state.chats, key = { it.id }) { chat ->
-                        NavigationDrawerItem(
-                            selected = state.chat == chat.id,
-                            onClick = {
-                                if (chat.id != state.chat) state.switch(chat.id)
-                                close()
-                            },
-                            icon = {
-                                AsyncImage(chat.turns.last().result.imageFile, null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-                            },
-                            label = {
-                                Text(chat.turns.first().result.params.prompt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
-                            badge = {
-                                IconButton({ deleting = chat.id }) {
-                                    Icon(Icons.Default.DeleteOutline, stringResource(R.string.studio_remove), Modifier.size(20.dp))
-                                }
-                            },
-                        )
+                        val active = !state.gallery && state.chat == chat.id
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().combinedClickable(
+                                    onClick = {
+                                        state.switch(chat.id)
+                                        close()
+                                    },
+                                    onLongClickLabel = deleteLabel,
+                                    onLongClick = { deleting = chat.id },
+                                ).padding(horizontal = 8.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AsyncImage(chat.turns.last().result.imageFile, null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                                Spacer(Modifier.width(8.dp))
+                                Text(chat.turns.first().result.params.prompt, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }
@@ -80,6 +96,7 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
             text = { Text(stringResource(R.string.studio_delete_confirm)) },
             confirmButton = {
                 TextButton({
+                    state.discardDraft(id)
                     state.store.remove(id)
                     state.chats = state.chats.filterNot { it.id == id }
                     if (state.chat == id) state.switch()

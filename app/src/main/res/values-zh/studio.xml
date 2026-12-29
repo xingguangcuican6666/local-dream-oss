@@ -45,4 +45,13 @@
     <string name="studio_search">搜索模型</string>
     <string name="studio_notice">发送时该服务将收到提示词和参考图。更改地址会清空密钥。</string>
     <string name="studio_tune">生成参数</string>
+    <string name="studio_gallery">画廊</string>
+    <string name="studio_no_images">生成的图片会显示在这里</string>
+    <string name="studio_rotate">旋转</string>
+    <string name="studio_mirror">镜像</string>
+    <string name="studio_annotate">标注</string>
+    <string name="studio_crop">裁剪</string>
+    <string name="studio_use_edit">编辑</string>
+    <string name="studio_new_reference">新会话参考图</string>
+    <string name="studio_return_chat">返回会话</string>
 </resources>

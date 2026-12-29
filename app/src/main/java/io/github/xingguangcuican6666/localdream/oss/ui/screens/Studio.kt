@@ -3,6 +3,7 @@ package io.github.xingguangcuican6666.localdream.oss.ui.screens
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -39,11 +43,65 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+internal class StudioDraft {
+    var prompt by mutableStateOf("")
+    var upload by mutableStateOf<File?>(null)
+    var target by mutableStateOf<File?>(null)
+    var ignoreLast by mutableStateOf(false)
+}
+
+internal class StudioDrafts {
+    private val chats = mutableMapOf<String, StudioDraft>()
+    private var gallery = StudioDraft()
+
+    fun get(id: String, browsing: Boolean): StudioDraft = if (browsing) gallery else chats.getOrPut(id) { StudioDraft() }
+
+    fun startFromGallery(): String {
+        val id = UUID.randomUUID().toString()
+        chats[id] = gallery
+        gallery = StudioDraft()
+        return id
+    }
+
+    fun discard(id: String) {
+        chats.remove(id)?.upload?.delete()
+    }
+}
+
 internal class StudioState(app: Application) : AndroidViewModel(app) {
     val store = StudioChats(app)
     var chat by mutableStateOf(store.current)
     var chats by mutableStateOf(emptyList<StudioChat>())
-    var prompt by mutableStateOf("")
+    var gallery by mutableStateOf(false)
+        private set
+    private val drafts = StudioDrafts()
+    private val draft get() = drafts.get(chat, gallery)
+    var prompt: String
+        get() = draft.prompt
+        set(value) {
+            draft.prompt = value
+        }
+    var sentPrompt by mutableStateOf("")
+        private set
+
+    fun browse(show: Boolean) {
+        if (running || loading) return
+        gallery = show
+        error = null
+        localError = null
+    }
+
+    fun discardDraft(id: String) {
+        drafts.discard(id)
+    }
+
+    fun useImage(file: File, edited: Boolean) {
+        clearReference()
+        if (edited) draft.upload = file else draft.target = file
+        error = null
+        localError = null
+    }
+
     private val modelStore = StudioModels(app)
     var profiles by mutableStateOf(emptyList<ExternalModel>())
         private set
@@ -88,9 +146,6 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         if (selected == id) select("")
     }
 
-    var upload by mutableStateOf<File?>(null)
-    var target by mutableStateOf<File?>(null)
-    var ignoreLast by mutableStateOf(false)
     var error by mutableStateOf<Int?>(null)
     var running by mutableStateOf(false)
     var localError by mutableStateOf<String?>(null)
@@ -99,7 +154,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
     var loadingModel by mutableStateOf(false)
     var loading by mutableStateOf(true)
     val turns get() = chats.find { it.id == chat }?.turns.orEmpty()
-    val reference get() = upload ?: target ?: if (ignoreLast) null else turns.lastOrNull()?.result?.imageFile
+    val reference get() = draft.upload ?: draft.target ?: if (gallery || draft.ignoreLast) null else turns.lastOrNull()?.result?.imageFile
     private var job: Job? = null
     private var client: ImageApi? = null
 
@@ -109,18 +164,16 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearReference() {
-        upload?.delete()
-        upload = null
-        target = null
-        ignoreLast = true
+        draft.upload?.delete()
+        draft.upload = null
+        draft.target = null
+        draft.ignoreLast = true
     }
 
     fun switch(id: String = UUID.randomUUID().toString()) {
-        clearReference()
-        ignoreLast = false
+        gallery = false
         chat = id
         store.current = id
-        prompt = ""
         error = null
         localError = null
     }
@@ -130,8 +183,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val file = store.importImage(uri)
-                clearReference()
-                upload = file
+                useImage(file, edited = true)
                 error = null
                 localError = null
             } catch (e: CancellationException) {
@@ -144,11 +196,10 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun completed() {
-        prompt = ""
-        upload = null
-        target = null
-        ignoreLast = false
+    private fun completed() {
+        draft.upload = null
+        draft.target = null
+        draft.ignoreLast = false
         error = null
         localError = null
     }
@@ -192,13 +243,17 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
     }
 
     private fun generateTurn(modelId: String, generate: suspend (String, File?) -> StudioResult) {
+        if (gallery) switch(drafts.startFromGallery())
         running = true
         error = null
         localError = null
         val description = prompt.trim()
+        sentPrompt = description
+        prompt = ""
         val source = reference
         val session = chat
         job = viewModelScope.launch {
+            var delivered = false
             try {
                 val (bitmap, params) = generate(description, source)
                 val item = HistoryManager(getApplication()).saveGeneratedImage(modelId, bitmap, params, params.mode)
@@ -207,6 +262,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
                 } else {
                     store.append(session, item, source)
                     store.current = session
+                    delivered = true
                     completed()
                     refresh()
                 }
@@ -221,6 +277,8 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
                     error = 0
                 }
             } finally {
+                if (!delivered && prompt.isEmpty()) prompt = description
+                sentPrompt = ""
                 intermediate = null
                 loadingModel = false
                 progress = null
@@ -249,8 +307,12 @@ internal fun Studio(
     var preview by remember { mutableStateOf<HistoryItem?>(null) }
     val wide = Modifier.fillMaxWidth()
     val list = rememberLazyListState()
+    val galleryGrid = rememberLazyStaggeredGridState()
+    val inputFocus = remember { FocusRequester() }
+    BackHandler(state.gallery && !state.loading) { state.browse(false) }
     val turns = state.turns
     val reference = state.reference
+    val controls = IconButtonDefaults.iconButtonColors(disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
     val idle = !state.running && !state.loading && state.profilesLoaded
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) state.attach(uri)
@@ -259,60 +321,50 @@ internal fun Studio(
     LaunchedEffect(state.chat, turns.size, state.running) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (turns.isEmpty() && !state.running) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.AutoAwesome, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.studio_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.gallery) {
+                StudioGallery(galleryGrid) {
+                    focus.clearFocus()
+                    preview = it
                 }
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = list,
-                reverseLayout = true,
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                if (state.running) {
-                    item {
-                        Column(wide) {
-                            MessageBubble(state.prompt, reference)
-                            Spacer(Modifier.height(16.dp))
-                            val fraction = state.progress
-                            Text(
-                                when {
-                                    state.loadingModel -> stringResource(R.string.loading_model)
-                                    fraction == null -> stringResource(R.string.generating)
-                                    else -> stringResource(R.string.generating) + " · ${(fraction * 100).toInt()}%"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            if (fraction == null) {
-                                LinearProgressIndicator(wide)
-                            } else {
-                                LinearProgressIndicator(progress = { fraction }, modifier = wide)
-                            }
-                            state.intermediate?.let { bitmap ->
-                                AsyncImage(bitmap, null, Modifier.fillMaxWidth(0.84f).padding(top = 12.dp).heightIn(max = 260.dp).clip(RoundedCornerShape(20.dp)))
+            } else {
+                if (turns.isEmpty() && !state.running) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.AutoAwesome, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.studio_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = list,
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    if (state.running) {
+                        item {
+                            Column(wide) {
+                                MessageBubble(state.sentPrompt, reference)
+                                Spacer(Modifier.height(16.dp))
+                                StudioGenerating(state.loadingModel, state.progress, state.intermediate)
                             }
                         }
                     }
-                }
-                items(turns.asReversed(), key = { it.result.id }) { turn ->
-                    val image = turn.result
-                    Column(wide, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MessageBubble(image.params.prompt, turn.source)
-                        Text(image.modelId, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AsyncImage(
-                            image.imageFile,
-                            image.params.prompt,
-                            Modifier.fillMaxWidth(0.84f).aspectRatio(image.params.width.coerceAtLeast(1).toFloat() / image.params.height.coerceAtLeast(1))
-                                .clip(RoundedCornerShape(20.dp)).clickable(enabled = idle) {
-                                    focus.clearFocus()
-                                    preview = image
-                                },
-                        )
+                    items(turns.asReversed(), key = { it.result.id }) { turn ->
+                        val image = turn.result
+                        Column(wide, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MessageBubble(image.params.prompt, turn.source)
+                            Text(image.modelId, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AsyncImage(
+                                image.imageFile,
+                                image.params.prompt,
+                                Modifier.fillMaxWidth(0.84f).aspectRatio(image.params.width.coerceAtLeast(1).toFloat() / image.params.height.coerceAtLeast(1))
+                                    .clip(RoundedCornerShape(20.dp)).clickable(enabled = idle) {
+                                        focus.clearFocus()
+                                        preview = image
+                                    },
+                            )
+                        }
                     }
                 }
             }
@@ -343,17 +395,16 @@ internal fun Studio(
                 if (reference != null && !state.running) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(reference, null, Modifier.padding(start = 10.dp).size(48.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-                        Text(stringResource(R.string.studio_reference), Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(if (state.gallery) R.string.studio_new_reference else R.string.studio_reference), Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.labelMedium)
                         IconButton({ state.clearReference() }, enabled = idle) { Icon(Icons.Default.Close, stringResource(R.string.studio_clear)) }
                     }
                 }
                 TextField(
-                    if (state.running) "" else state.prompt,
+                    state.prompt,
                     { state.prompt = it },
-                    wide,
-                    enabled = idle,
+                    wide.focusRequester(inputFocus),
                     maxLines = 4,
-                    placeholder = { Text(stringResource(if (reference == null) R.string.studio_hint else R.string.studio_edit_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text(stringResource(if (reference == null || state.running) R.string.studio_hint else R.string.studio_edit_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
@@ -362,13 +413,13 @@ internal fun Studio(
                     ),
                 )
                 Row(wide, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ picker.launch("image/*") }, enabled = idle) {
+                    IconButton({ picker.launch("image/*") }, enabled = idle, colors = controls) {
                         Icon(Icons.Default.Add, stringResource(R.string.studio_upload))
                     }
                     IconButton({
                         focus.clearFocus()
                         if (profile == null && selected == null) choosing = true else settings = true
-                    }, enabled = idle) {
+                    }, enabled = idle, colors = controls) {
                         Icon(Icons.Default.Tune, stringResource(R.string.studio_tune))
                     }
                     Spacer(Modifier.width(4.dp))
@@ -425,21 +476,18 @@ internal fun Studio(
         }
     }
     preview?.let { item ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            text = { AsyncImage(item.imageFile, item.params.prompt, wide.heightIn(max = 460.dp)) },
-            confirmButton = {
-                Button({
-                    state.clearReference()
-                    state.target = item.imageFile
-                    preview = null
-                }) { Text(stringResource(R.string.studio_edit)) }
+        StudioImageViewer(
+            item = item,
+            onDismiss = { preview = null },
+            onReuse = {
+                state.prompt = item.params.prompt
+                preview = null
+                inputFocus.requestFocus()
             },
-            dismissButton = {
-                TextButton({
-                    state.prompt = item.params.prompt
-                    preview = null
-                }) { Text(stringResource(R.string.studio_reuse)) }
+            onEdit = { file, edited ->
+                state.useImage(file, edited)
+                preview = null
+                inputFocus.requestFocus()
             },
         )
     }
