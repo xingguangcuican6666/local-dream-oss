@@ -922,6 +922,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     }
                 },
                 navigationIcon = {
+                    if (library && !isSelectionMode) {
+                        IconButton(onClick = { library = false }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.studio_title))
+                        }
+                    }
                     if (isSelectionMode) {
                         IconButton(onClick = {
                             isSelectionMode = false
@@ -933,6 +938,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                 },
                 actions = {
                     if (!isSelectionMode) {
+                        if (!library) {
+                            IconButton(onClick = { library = true }) {
+                                Icon(Icons.Default.Layers, stringResource(R.string.available_models))
+                            }
+                        }
                         IconButton(onClick = { navController.navigate(Screen.History.route) }) {
                             Icon(Icons.Default.History, stringResource(R.string.history_tab))
                         }
@@ -1051,30 +1061,13 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                 scrollBehavior = scrollBehavior,
             )
         },
-        bottomBar = {
-            if (!isSelectionMode) {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = !library,
-                        onClick = { library = false },
-                        icon = { Icon(Icons.Default.Create, null) },
-                        label = { Text(stringResource(R.string.studio_title)) },
-                    )
-                    NavigationBarItem(
-                        selected = library,
-                        onClick = { library = true },
-                        icon = { Icon(Icons.Default.List, null) },
-                        label = { Text(stringResource(R.string.available_models)) },
-                    )
-                }
-            }
-        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .consumeWindowInsets(paddingValues)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
         ) {
             if (remoteActive) {

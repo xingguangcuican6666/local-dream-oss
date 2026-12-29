@@ -4,14 +4,18 @@
     <string name="studio_device">本机模型</string>
     <string name="studio_prompt">提示词</string>
     <string name="studio_hint">描述画面主体、光线和风格…</string>
-    <string name="studio_generate">生成图片</string>
-    <string name="studio_next">设置参数并生图</string>
     <string name="studio_model">模型 ID</string>
     <string name="studio_notice">提示词将发送到该服务。密钥可留空，仅在本次会话中保留，更改地址会清空密钥。</string>
     <string name="studio_plain">HTTP 会明文发送提示词和密钥。</string>
     <string name="studio_auto">服务默认尺寸</string>
-    <string name="studio_reuse">轻触图片复用提示词</string>
     <string name="studio_save_error">图片未能保存到历史记录。</string>
     <string name="studio_error">请检查地址、网络连接和图片返回格式。</string>
     <string name="studio_http">请求失败（HTTP %1$d），请检查密钥、模型和尺寸。</string>
+    <string name="studio_reuse">复用提示词</string>
+    <string name="studio_empty">生成的图片会显示在这里</string>
+    <string name="studio_done">完成</string>
+    <string name="studio_choose">选择模型</string>
+    <string name="studio_next">参数与生成</string>
+    <string name="studio_generate">生成</string>
+    <string name="studio_retry">重试</string>
 </resources>
