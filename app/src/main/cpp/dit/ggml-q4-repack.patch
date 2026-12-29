@@ -1,0 +1,28 @@
+diff --git a/src/ggml-hexagon/ggml-hexagon.cpp b/src/ggml-hexagon/ggml-hexagon.cpp
+--- a/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -1,3 +1,6 @@
+ #include <assert.h>
++#if defined(__aarch64__)
++#include "Q4Repack.hpp"
++#endif
+ #include <inttypes.h>
+ #include <stdio.h>
+@@ -879,4 +882,17 @@
+                 uint8_t * tile_dst = matrix_dst + (ct * n_k_tiles + kt) * tile_size;
+
++#if defined(__aarch64__)
++                // Complete 32x32 blocks only. Keep the original padding path
++                // for the last tile of a matrix with a partial row group.
++                if ((ct + 1) * 32 <= ne1 && kt < ne0 / 32) {
++                    const auto * base = src_slice + ct * 32 * (ne0 / 32) + kt;
++                    for (int r = 0; r < 32; r += 8) {
++                        pack_q4_rows(tile_dst + r, base + r * (ne0 / 32), ne0 / 32);
++                    }
++                    auto * scales = reinterpret_cast<ggml_half *>(tile_dst + 512);
++                    for (int r = 0; r < 32; ++r) scales[r] = base[r * (ne0 / 32)].d;
++                    continue;
++                }
++#endif
+                 uint8_t tile_quants[32][32];
+                 for (int row = 0; row < 32; row++) {

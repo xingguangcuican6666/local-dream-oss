@@ -36,6 +36,8 @@ struct ActiveGeneration {
   bool cancelled = false;
   bool sampling = false;
   int sampling_steps = 0;
+  double sample_seconds = 0;
+  int timed_steps = 0;
 };
 
 ActiveGeneration g_active;
@@ -95,6 +97,7 @@ struct dit_ctx {
   // compute_limit_hit records that it fired during the current generation.
   int compute_limit_mib = 0;
   bool compute_limit_hit = false;
+  std::string capacity_error;
 };
 
 namespace {
@@ -115,6 +118,11 @@ void forward_log(enum sd_log_level_t level, const char *text, void *) {
     g_active.ctx->compute_limit_hit = true;  // logged by the sd.cpp compute-limit patch
   }
   if (g_active.ctx && text) {
+    if (const char *error = std::strstr(text, "model manager cannot make enough memory available on ")) {
+      g_active.ctx->capacity_error.assign(error, std::strcspn(error, "\r\n"));
+    } else if (std::strstr(text, "mapping budget exhausted")) {
+      g_active.ctx->capacity_error = "FastRPC mapping budget exhausted";
+    }
     if (std::strstr(text, "generating image:")) {
       g_active.sampling = true;
     } else if (std::strstr(text, "sampling completed") ||
@@ -132,6 +140,10 @@ void forward_progress(int step, int steps, float time, void *) {
   // not let those unrelated counters drive the UI progress bar.
   const int routed_steps =
       g_active.sampling && steps == g_active.sampling_steps ? steps : 0;
+  if (routed_steps && step > 0 && time > 0 && std::isfinite(time)) {
+    g_active.sample_seconds += time;
+    ++g_active.timed_steps;
+  }
   if (!g_active.progress(step, routed_steps, time, g_active.user_data)) {
     // The callback asked to stop. sd_cancel_generation only takes effect at
     // the next step boundary, so record it for the generate() return path.
@@ -228,7 +240,13 @@ bool htp_auto_budget(const dit_ctx_params *params, HtpAutoBudget *out) {
   out->arch = arch;
   if (vmem <= kHtpBudgetHeadroom) return false;
 
-  const size_t budget = vmem - kHtpBudgetHeadroom;
+  // The fork also enforces a host mapping limit. Its free count already
+  // excludes the queue, fence, other mappings and the FastRPC reserve.
+  size_t available = 0, total = 0;
+  ggml_backend_dev_memory(dev, &available, &total);
+  size_t budget = vmem - kHtpBudgetHeadroom;
+  if (total) budget = std::min(budget, available);
+  if (budget < kMiB * 2) return false;
   // Round down so the budget never exceeds what was measured.
   const double gib = std::floor(budget / (1024.0 * kMiB) * 1000.0) / 1000.0;
   char buf[32];
@@ -337,6 +355,7 @@ bool engine_generate(dit_ctx *ctx, const dit_gen_params *params, dit_progress_cb
   // The limit is process-wide state read by stable-diffusion.cpp; generations are serialized by
   // g_gen_mutex, so export this context's value (0 = none) for the run that follows.
   ctx->compute_limit_hit = false;
+  ctx->capacity_error.clear();
   setenv("LOCALDREAM_HTP_MAX_COMPUTE_MIB", std::to_string(ctx->compute_limit_mib).c_str(), 1);
 
   sd_img_gen_params_t gen;
@@ -435,6 +454,15 @@ bool engine_generate(dit_ctx *ctx, const dit_gen_params *params, dit_progress_cb
 
   sd_set_progress_callback(nullptr, nullptr);
   sd_set_preview_callback(nullptr, PREVIEW_NONE, 0, false, false, nullptr);
+  if (g_active.timed_steps) {
+    char summary[192];
+    std::snprintf(summary, sizeof(summary),
+                  "DiT %s %dx%d CFG %.2f: %.1f ms/step over %d timed steps\n",
+                  ctx->htp_dev_name.c_str(), params->width, params->height,
+                  params->cfg_scale, 1000.0 * g_active.sample_seconds / g_active.timed_steps,
+                  g_active.timed_steps);
+    forward_log(SD_LOG_INFO, summary, nullptr);
+  }
   const bool cancelled = g_active.cancelled;
   g_active = ActiveGeneration{};
   // Clear the sticky cancel flag so the context stays usable afterwards.
@@ -454,6 +482,10 @@ bool engine_generate(dit_ctx *ctx, const dit_gen_params *params, dit_progress_cb
           "this device can run reliably (limit " +
           std::to_string(ctx->compute_limit_mib) +
           " MiB). Use a smaller resolution or a shorter prompt.";
+    }
+    if (!cancelled && !ctx->htp_lost && !ctx->compute_limit_hit &&
+        !ctx->capacity_error.empty()) {
+      ctx->last_error = "htp_memory_limit: " + ctx->capacity_error;
     }
     if (images) free_sd_images(images, std::max(0, image_count));
     return false;

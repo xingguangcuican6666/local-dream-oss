@@ -1,0 +1,11 @@
+diff --git a/src/model/diffusion/z_image.hpp b/src/model/diffusion/z_image.hpp
+--- a/src/model/diffusion/z_image.hpp
++++ b/src/model/diffusion/z_image.hpp
+@@ -522,5 +522,6 @@
+
+             auto txt_img = ggml_concat(ctx->ggml_ctx, txt, img, 1);  // [N, n_txt_token + n_txt_pad_token + n_img_token + n_img_pad_token, hidden_size]
+-            sd::ggml_graph_cut::mark_graph_cut(txt_img, "z_image.prelude", "txt_img");
++            // The join depends on both refiners. Let layer 0 consume their
++            // cuts instead of pulling all four blocks back into the prelude.
+
+             for (int i = 0; i < config.num_layers; i++) {
