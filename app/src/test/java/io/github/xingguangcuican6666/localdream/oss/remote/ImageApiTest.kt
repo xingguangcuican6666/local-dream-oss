@@ -1,5 +1,6 @@
 package io.github.xingguangcuican6666.localdream.oss.remote
 
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -53,5 +54,32 @@ class ImageApiTest {
         assertEquals("model", json.getString("model"))
         assertEquals(false, json.has("size"))
         assertEquals(null, requests.last().header("Authorization"))
+    }
+
+    @Test
+    fun sendsReferenceAsMultipartEdit() = runBlocking {
+        val file = File.createTempFile("reference", ".png")
+        try {
+            file.writeText("reference pixels")
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                assertEquals("/proxy/v1/images/edits", request.url.encodedPath)
+                val form = request.body as okhttp3.MultipartBody
+                val parts = form.parts.associate { part ->
+                    part.headers!!["Content-Disposition"] to Buffer().also { part.body.writeTo(it) }.readUtf8()
+                }
+                assertEquals("reference pixels", parts["form-data; name=\"image\"; filename=\"image.png\""])
+                assertEquals("make it blue", parts["form-data; name=\"prompt\""])
+                assertEquals("1024x1024", parts["form-data; name=\"size\""])
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(422).message("test").body("".toResponseBody()).build()
+            }.build()
+            val failure = runCatching {
+                ImageApi(client).generate("https://example.com/proxy/v1/images/generations", "", "model", "make it blue", "1024x1024", file)
+            }.exceptionOrNull()
+            assertEquals(422, (failure as ImageApi.HttpFailure).status)
+        } finally {
+            file.delete()
+        }
     }
 }

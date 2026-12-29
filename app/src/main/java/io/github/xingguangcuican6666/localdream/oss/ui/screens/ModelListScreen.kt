@@ -285,6 +285,13 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     val snackbarHostState = remember { SnackbarHostState() }
     var library by rememberSaveable { mutableStateOf(false) }
     val studio = androidx.lifecycle.viewmodel.compose.viewModel<StudioState>()
+    val studioHandle = remember { navController.currentBackStackEntry?.savedStateHandle }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        if (studioHandle?.remove<Boolean>("studioCompleted") == true) {
+            studio.completed()
+            scope.launch { studio.refresh() }
+        }
+    }
     BackHandler(library && !isSelectionMode) { library = false }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -922,6 +929,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     }
                 },
                 navigationIcon = {
+                    if (!library) {
+                        IconButton({ studio.showChats = true }, enabled = !studio.running && !studio.loading) {
+                            Icon(Icons.Default.Menu, stringResource(R.string.studio_chats))
+                        }
+                    }
                     if (library && !isSelectionMode) {
                         IconButton(onClick = { library = false }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.studio_title))
@@ -1090,13 +1102,26 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     },
                     remoteActive,
                     onLibrary = { library = true },
-                    onHistory = { navController.navigate(Screen.History.route) },
                 ) { model ->
                     if (remoteActive && !remoteRepository.online) {
                         scope.launch { snackbarHostState.showSnackbar(msgRemoteOffline) }
                     } else {
+                        val canEdit = if (remoteActive) remoteRepository.useImg2img else preferences.getBoolean("use_img2img", true)
+                        if (studio.reference != null && !canEdit) {
+                            studio.error = -3
+                            return@Studio
+                        }
+                        studio.store.current = studio.chat
                         navController.navigate(Screen.ModelRun.createRoute(model.id, remote = remoteActive))
-                        navController.currentBackStackEntry?.savedStateHandle?.set("studioPrompt", studio.prompt)
+                        navController.currentBackStackEntry?.savedStateHandle?.apply {
+                            set("studioPrompt", studio.prompt.trim())
+                            set("studioChat", studio.chat)
+                            set("studioSource", studio.reference?.absolutePath)
+                            set("studioSteps", studio.steps ?: model.defaults.steps)
+                            set("studioCfg", studio.cfg ?: model.defaults.cfg)
+                            set("studioStrength", studio.strength ?: model.defaults.denoiseStrength)
+                            set("studioPending", true)
+                        }
                     }
                 }
                 return@Column

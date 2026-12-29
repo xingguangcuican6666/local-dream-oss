@@ -4,13 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import io.github.xingguangcuican6666.localdream.oss.utils.Http
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
@@ -44,14 +47,25 @@ internal class ImageApi(baseClient: okhttp3.OkHttpClient = Http.client) {
 
     class HttpFailure(val status: Int) : IOException()
 
-    suspend fun generate(base: String, key: String, model: String, prompt: String, size: String): Bitmap = runInterruptible(Dispatchers.IO) {
-        val endpoint = imageEndpoint(base)
-        val payload = JSONObject().put("model", model).put("prompt", prompt).apply {
-            if (size.isNotEmpty()) put("size", size)
+    suspend fun generate(base: String, key: String, model: String, prompt: String, size: String, reference: File? = null): Bitmap = runInterruptible(Dispatchers.IO) {
+        val endpoint = imageEndpoint(base, reference != null)
+        val body = if (reference == null) {
+            JSONObject().put("model", model).put("prompt", prompt).apply {
+                if (size.isNotEmpty()) put("size", size)
+            }.toString().toRequestBody("application/json".toMediaType())
+        } else {
+            val jpeg = reference.extension.equals("jpg", true)
+            val mime = if (jpeg) "image/jpeg" else "image/png"
+            MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("model", model)
+                .addFormDataPart("prompt", prompt)
+                .addFormDataPart("image", if (jpeg) "image.jpg" else "image.png", reference.asRequestBody(mime.toMediaType()))
+                .apply { if (size.isNotEmpty()) addFormDataPart("size", size) }
+                .build()
         }
         val request = Request.Builder().url(endpoint).apply {
             if (key.isNotEmpty()) header("Authorization", "Bearer $key")
-        }.post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+        }.post(body).build()
         val result = JSONObject(fetch(request, 32L shl 20).decodeToString())
             .getJSONArray("data").getJSONObject(0)
         val bytes = if (!result.isNull("b64_json")) {
@@ -69,15 +83,10 @@ internal class ImageApi(baseClient: okhttp3.OkHttpClient = Http.client) {
     }
 }
 
-internal fun imageEndpoint(base: String): okhttp3.HttpUrl {
+internal fun imageEndpoint(base: String, editing: Boolean = false): okhttp3.HttpUrl {
     val url = base.trim().toHttpUrl()
     require(url.username.isEmpty() && url.password.isEmpty() && url.fragment == null)
-    val path = url.encodedPath.trimEnd('/')
-    return url.newBuilder().encodedPath(
-        when {
-            path.endsWith("/images/generations") -> path
-            path.isEmpty() -> "/v1/images/generations"
-            else -> "$path/images/generations"
-        },
-    ).build()
+    val prefix = url.encodedPath.trimEnd('/').removeSuffix("/images/generations").removeSuffix("/images/edits").ifEmpty { "/v1" }
+    val operation = if (editing) "edits" else "generations"
+    return url.newBuilder().encodedPath("$prefix/images/$operation").build()
 }
