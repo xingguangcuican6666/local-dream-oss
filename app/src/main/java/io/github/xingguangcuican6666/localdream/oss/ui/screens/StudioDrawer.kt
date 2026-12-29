@@ -1,5 +1,6 @@
 package io.github.xingguangcuican6666.localdream.oss.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.xingguangcuican6666.localdream.oss.R
+import io.github.xingguangcuican6666.localdream.oss.ui.theme.Motion
 import kotlinx.coroutines.launch
 
 @Composable
@@ -32,11 +34,11 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
         drawerState = drawer,
         gesturesEnabled = enabled,
         drawerContent = {
-            val half = LocalConfiguration.current.screenWidthDp.dp / 2
-            ModalDrawerSheet(drawerState = drawer, modifier = Modifier.width(half)) {
+            val drawerWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.82f).coerceAtMost(340.dp)
+            ModalDrawerSheet(drawerState = drawer, modifier = Modifier.width(drawerWidth)) {
                 val deleteLabel = stringResource(R.string.studio_remove)
-                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Local Dream", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Local Dream OSS", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     IconButton({ close() }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
                 }
                 FilledTonalButton(
@@ -61,12 +63,17 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
                 }
                 HorizontalDivider(Modifier.padding(10.dp))
                 Text(stringResource(R.string.studio_chats), Modifier.padding(start = 14.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge)
-                LazyColumn(contentPadding = PaddingValues(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(contentPadding = PaddingValues(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(state.chats, key = { it.id }) { chat ->
                         val active = !state.gallery && state.chat == chat.id
+                        val highlight by animateColorAsState(
+                            if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f),
+                            label = "Selected conversation",
+                        )
                         Surface(
+                            modifier = Modifier.animateItem(fadeInSpec = Motion.Fade, placementSpec = Motion.Slide, fadeOutSpec = Motion.FadeOut),
                             shape = RoundedCornerShape(14.dp),
-                            color = if (active) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                            color = highlight,
                         ) {
                             Row(
                                 Modifier.fillMaxWidth().combinedClickable(
@@ -76,10 +83,10 @@ internal fun StudioDrawer(state: StudioState, drawer: DrawerState, enabled: Bool
                                     },
                                     onLongClickLabel = deleteLabel,
                                     onLongClick = { deleting = chat.id },
-                                ).padding(horizontal = 8.dp, vertical = 10.dp),
+                                ).padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                AsyncImage(chat.turns.last().result.imageFile, null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                                AsyncImage(chat.turns.last().result.imageFile, null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
                                 Spacer(Modifier.width(8.dp))
                                 Text(chat.turns.first().result.params.prompt, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }

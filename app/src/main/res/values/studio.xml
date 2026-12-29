@@ -54,4 +54,7 @@
     <string name="studio_use_edit">Edit</string>
     <string name="studio_new_reference">Reference for a new chat</string>
     <string name="studio_return_chat">Back to chat</string>
+    <string name="studio_search_images">Search prompts and negative prompts</string>
+    <string name="studio_clear_search">Clear search</string>
+    <string name="studio_no_matches">No matching images</string>
 </resources>

@@ -6,6 +6,12 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +45,7 @@ import coil.compose.AsyncImage
 import io.github.xingguangcuican6666.localdream.oss.R
 import io.github.xingguangcuican6666.localdream.oss.data.*
 import io.github.xingguangcuican6666.localdream.oss.remote.ImageApi
+import io.github.xingguangcuican6666.localdream.oss.ui.theme.Motion
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -306,8 +315,9 @@ internal fun Studio(
     val profile = state.active
     var preview by remember { mutableStateOf<HistoryItem?>(null) }
     val wide = Modifier.fillMaxWidth()
-    val list = rememberLazyListState()
+    val pages = rememberSaveableStateHolder()
     val galleryGrid = rememberLazyStaggeredGridState()
+    var galleryQuery by rememberSaveable { mutableStateOf("") }
     val inputFocus = remember { FocusRequester() }
     BackHandler(state.gallery && !state.loading) { state.browse(false) }
     val turns = state.turns
@@ -318,52 +328,65 @@ internal fun Studio(
         if (uri != null) state.attach(uri)
     }
     LaunchedEffect(Unit) { state.refresh() }
-    LaunchedEffect(state.chat, turns.size, state.running) { list.scrollToItem(0) }
     Column(Modifier.fillMaxSize().imePadding()) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (state.gallery) {
-                StudioGallery(galleryGrid) {
+        StudioPage(if (state.gallery) "gallery" else state.chat, Modifier.weight(1f), forward = { it == "gallery" }) { page ->
+            if (page == "gallery") {
+                StudioGallery(galleryGrid, galleryQuery, { galleryQuery = it }) {
                     focus.clearFocus()
                     preview = it
                 }
             } else {
-                if (turns.isEmpty() && !state.running) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.AutoAwesome, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.studio_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pages.SaveableStateProvider(page) {
+                    val list = rememberLazyListState()
+                    val messages = state.chats.find { it.id == page }?.turns.orEmpty()
+                    val pending = state.running && state.chat == page
+                    LaunchedEffect(pending) {
+                        if (pending) list.animateScrollToItem(0)
                     }
-                }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = list,
-                    reverseLayout = true,
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    if (state.running) {
-                        item {
-                            Column(wide) {
-                                MessageBubble(state.sentPrompt, reference)
-                                Spacer(Modifier.height(16.dp))
-                                StudioGenerating(state.loadingModel, state.progress, state.intermediate)
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = messages.isEmpty() && !pending,
+                            enter = fadeIn(Motion.Fade),
+                            exit = fadeOut(Motion.FadeOut),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.AutoAwesome, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.height(12.dp))
+                                Text(stringResource(R.string.studio_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                    }
-                    items(turns.asReversed(), key = { it.result.id }) { turn ->
-                        val image = turn.result
-                        Column(wide, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MessageBubble(image.params.prompt, turn.source)
-                            Text(image.modelId, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            AsyncImage(
-                                image.imageFile,
-                                image.params.prompt,
-                                Modifier.fillMaxWidth(0.84f).aspectRatio(image.params.width.coerceAtLeast(1).toFloat() / image.params.height.coerceAtLeast(1))
-                                    .clip(RoundedCornerShape(20.dp)).clickable(enabled = idle) {
-                                        focus.clearFocus()
-                                        preview = image
-                                    },
-                            )
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            state = list,
+                            reverseLayout = true,
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            if (pending) {
+                                item(key = "generating") {
+                                    Column(wide.animateItem(fadeInSpec = Motion.Fade, placementSpec = Motion.Slide, fadeOutSpec = Motion.FadeOut)) {
+                                        MessageBubble(state.sentPrompt, reference)
+                                        Spacer(Modifier.height(16.dp))
+                                        StudioGenerating(state.loadingModel, state.progress, state.intermediate)
+                                    }
+                                }
+                            }
+                            items(messages.asReversed(), key = { it.result.id }) { turn ->
+                                val image = turn.result
+                                Column(wide.animateItem(fadeInSpec = Motion.Fade, placementSpec = Motion.Slide, fadeOutSpec = Motion.FadeOut), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MessageBubble(image.params.prompt, turn.source)
+                                    Text(image.modelId, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AsyncImage(
+                                        image.imageFile,
+                                        image.params.prompt,
+                                        Modifier.fillMaxWidth(0.84f).aspectRatio(image.params.width.coerceAtLeast(1).toFloat() / image.params.height.coerceAtLeast(1))
+                                            .clip(RoundedCornerShape(20.dp)).clickable(enabled = idle) {
+                                                focus.clearFocus()
+                                                preview = image
+                                            },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -376,25 +399,35 @@ internal fun Studio(
             shadowElevation = 3.dp,
         ) {
             Column(Modifier.padding(8.dp)) {
-                state.localError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Column(wide.animateContentSize(Motion.Expand)) {
+                    state.localError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                    state.error?.let { code ->
+                        Text(
+                            when (code) {
+                                -3 -> stringResource(R.string.studio_disabled)
+                                -2 -> stringResource(R.string.studio_bad_image)
+                                -1 -> stringResource(R.string.studio_save_error)
+                                0 -> stringResource(R.string.studio_error)
+                                else -> stringResource(R.string.studio_http, code)
+                            },
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
-                state.error?.let { code ->
-                    Text(
-                        when (code) {
-                            -3 -> stringResource(R.string.studio_disabled)
-                            -2 -> stringResource(R.string.studio_bad_image)
-                            -1 -> stringResource(R.string.studio_save_error)
-                            0 -> stringResource(R.string.studio_error)
-                            else -> stringResource(R.string.studio_http, code)
-                        },
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (reference != null && !state.running) {
+                AnimatedVisibility(
+                    visible = reference != null && !state.running,
+                    enter = expandVertically(Motion.Expand, expandFrom = Alignment.Bottom) + fadeIn(Motion.Fade),
+                    exit = shrinkVertically(Motion.Shrink, shrinkTowards = Alignment.Bottom) + fadeOut(Motion.FadeOut),
+                ) {
+                    val previous = remember { mutableStateOf(reference) }
+                    if (reference != null) SideEffect { previous.value = reference }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(reference, null, Modifier.padding(start = 10.dp).size(48.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                        StudioSwap(reference ?: previous.value) { file ->
+                            AsyncImage(file, null, Modifier.padding(start = 10.dp).size(48.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                        }
                         Text(stringResource(if (state.gallery) R.string.studio_new_reference else R.string.studio_reference), Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.labelMedium)
                         IconButton({ state.clearReference() }, enabled = idle) { Icon(Icons.Default.Close, stringResource(R.string.studio_clear)) }
                     }
@@ -402,7 +435,7 @@ internal fun Studio(
                 TextField(
                     state.prompt,
                     { state.prompt = it },
-                    wide.focusRequester(inputFocus),
+                    wide.focusRequester(inputFocus).animateContentSize(Motion.Expand),
                     maxLines = 4,
                     placeholder = { Text(stringResource(if (reference == null || state.running) R.string.studio_hint else R.string.studio_edit_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = TextFieldDefaults.colors(
@@ -434,32 +467,36 @@ internal fun Studio(
                         modifier = Modifier.weight(1f),
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            Text(
+                            StudioSwap(
                                 profile?.title ?: selected?.name ?: stringResource(R.string.studio_choose),
                                 Modifier.weight(1f, fill = false),
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            ) { name ->
+                                Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
-                    if (state.running) {
-                        FilledIconButton(state::cancel) { Icon(Icons.Default.Stop, stringResource(R.string.cancel)) }
-                    } else {
-                        FilledIconButton(
-                            onClick = {
-                                focus.clearFocus()
-                                when {
-                                    profile?.needsKey == true -> choosing = true
-                                    profile != null -> state.generate()
-                                    selected == null -> choosing = true
-                                    else -> onRun(selected)
-                                }
-                            },
-                            enabled = idle && state.prompt.isNotBlank(),
-                        ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.studio_generate)) }
+                    FilledIconButton(
+                        onClick = {
+                            focus.clearFocus()
+                            when {
+                                state.running -> state.cancel()
+                                profile?.needsKey == true -> choosing = true
+                                profile != null -> state.generate()
+                                selected == null -> choosing = true
+                                else -> onRun(selected)
+                            }
+                        },
+                        enabled = state.running || (idle && state.prompt.isNotBlank()),
+                    ) {
+                        StudioSwap(state.running) { running ->
+                            if (running) {
+                                Icon(Icons.Default.Stop, stringResource(R.string.cancel))
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.studio_generate))
+                            }
+                        }
                     }
                 }
             }

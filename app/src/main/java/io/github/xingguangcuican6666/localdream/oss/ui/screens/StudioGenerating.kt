@@ -86,7 +86,9 @@ internal fun StudioGenerating(loading: Boolean, progress: Float?, preview: Bitma
                     CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (loading) R.string.loading_model else R.string.generating), style = MaterialTheme.typography.labelMedium)
+                StudioSwap(loading) { preparing ->
+                    Text(stringResource(if (preparing) R.string.loading_model else R.string.generating), style = MaterialTheme.typography.labelMedium)
+                }
                 if (progress != null) Text("  ${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
             }
         }

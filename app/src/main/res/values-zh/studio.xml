@@ -54,4 +54,7 @@
     <string name="studio_use_edit">编辑</string>
     <string name="studio_new_reference">新会话参考图</string>
     <string name="studio_return_chat">返回会话</string>
+    <string name="studio_search_images">搜索提示词或负面提示词</string>
+    <string name="studio_clear_search">清空搜索</string>
+    <string name="studio_no_matches">没有匹配的图片</string>
 </resources>

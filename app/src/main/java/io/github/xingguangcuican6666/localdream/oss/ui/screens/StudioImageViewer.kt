@@ -10,6 +10,10 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -34,11 +38,13 @@ import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import io.github.xingguangcuican6666.localdream.oss.R
 import io.github.xingguangcuican6666.localdream.oss.data.HistoryItem
+import io.github.xingguangcuican6666.localdream.oss.ui.theme.Motion
 import io.github.xingguangcuican6666.localdream.oss.utils.saveImageFromFile
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -100,103 +106,123 @@ internal fun StudioImageViewer(item: HistoryItem, onDismiss: () -> Unit, onReuse
         if (it) download() else message(context.getString(R.string.permission_storage_required))
     }
 
+    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    var afterExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun exit(action: () -> Unit) {
+        if (afterExit != null) return
+        afterExit = action
+        visible.targetState = false
+    }
+    LaunchedEffect(visible.isIdle, visible.currentState, visible.targetState) {
+        if (visible.isIdle && !visible.currentState && !visible.targetState) afterExit?.invoke()
+    }
     Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = { if (!busy) exit(onDismiss) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        val canvas = drawing
-        val crop = ratio
-        when {
-            canvas != null -> DrawScreen(
-                originalBitmap = canvas,
-                onDrawingSaved = { result, _ ->
-                    applyVersion(result)
-                    drawing = null
-                },
-                onNavigateBack = { drawing = null },
-            )
+        AnimatedVisibility(
+            visibleState = visible,
+            enter = fadeIn(Motion.Fade) + scaleIn(initialScale = 0.95f, animationSpec = Motion.Fade),
+            exit = fadeOut(Motion.FadeOut) + scaleOut(targetScale = 0.96f, animationSpec = Motion.FadeOut),
+        ) {
+            val canvas = drawing
+            val crop = ratio
+            when {
+                canvas != null -> DrawScreen(
+                    originalBitmap = canvas,
+                    onDrawingSaved = { result, _ ->
+                        applyVersion(result)
+                        drawing = null
+                    },
+                    onNavigateBack = { drawing = null },
+                )
 
-            crop != null -> CropImageScreen(
-                imageUri = Uri.fromFile(current),
-                width = crop.first,
-                height = crop.second,
-                onCropComplete = { _, bitmap, _ ->
-                    runAction {
-                        applyVersion(bitmap)
-                        ratio = null
-                    }
-                },
-                onCancel = { ratio = null },
-            )
+                crop != null -> CropImageScreen(
+                    imageUri = Uri.fromFile(current),
+                    width = crop.first,
+                    height = crop.second,
+                    onCropComplete = { _, bitmap, _ ->
+                        runAction {
+                            applyVersion(bitmap)
+                            ratio = null
+                        }
+                    },
+                    onCancel = { ratio = null },
+                )
 
-            else -> Surface(color = Color(0xFF101114), contentColor = Color.White, modifier = Modifier.fillMaxSize()) {
-                Column(Modifier.safeDrawingPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onDismiss, enabled = !busy) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
-                        if (versions.size > 1) {
-                            IconButton({ versions.removeAt(versions.lastIndex).delete() }, enabled = !busy) {
-                                Icon(Icons.Default.Undo, stringResource(R.string.undo))
+                else -> Surface(color = Color(0xFF101114), contentColor = Color.White, modifier = Modifier.fillMaxSize()) {
+                    Column(Modifier.safeDrawingPadding()) {
+                        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton({ exit(onDismiss) }, enabled = !busy) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                            AnimatedVisibility(versions.size > 1) {
+                                IconButton({ versions.removeAt(versions.lastIndex) }, enabled = !busy && versions.size > 1) {
+                                    Icon(Icons.Default.Undo, stringResource(R.string.undo))
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            IconButton({
+                                if (checkStoragePermission(context)) download() else permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            }, enabled = !busy) { Icon(Icons.Default.Download, stringResource(R.string.save_image)) }
+                            IconButton({ runAction { shareStudioImage(context, current) } }, enabled = !busy) {
+                                Icon(Icons.Default.Share, stringResource(R.string.share))
+                            }
+                            Box {
+                                IconButton({ menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+                                DropdownMenu(menu, { menu = false }) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.studio_reuse)) }, onClick = {
+                                        menu = false
+                                        exit(onReuse)
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.studio_mirror)) }, onClick = {
+                                        menu = false
+                                        transform(true)
+                                    })
+                                }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        IconButton({
-                            if (checkStoragePermission(context)) download() else permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        }, enabled = !busy) { Icon(Icons.Default.Download, stringResource(R.string.save_image)) }
-                        IconButton({ runAction { shareStudioImage(context, current) } }, enabled = !busy) {
-                            Icon(Icons.Default.Share, stringResource(R.string.share))
-                        }
-                        Box {
-                            IconButton({ menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
-                            DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.studio_reuse)) }, onClick = {
-                                    menu = false
-                                    onReuse()
-                                })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.studio_mirror)) }, onClick = {
-                                    menu = false
-                                    transform(true)
-                                })
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Crossfade(current, animationSpec = tween(Motion.DurationShort), label = "Image edit") { version ->
+                                ZoomableStudioImage(version, item.params.prompt)
+                            }
+                            androidx.compose.animation.AnimatedVisibility(busy, enter = fadeIn(), exit = fadeOut()) {
+                                CircularProgressIndicator()
                             }
                         }
-                    }
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        ZoomableStudioImage(current, item.params.prompt)
-                        if (busy) CircularProgressIndicator()
-                    }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ViewerAction(Icons.Default.AutoAwesome, R.string.studio_use_edit, !busy, primary = true) {
-                            if (current == item.imageFile) {
-                                onEdit(current, false)
-                            } else {
-                                runAction {
-                                    val copy = withContext(Dispatchers.IO) {
-                                        val dir = File(context.filesDir, "studio_uploads").apply { mkdirs() }
-                                        current.copyTo(File(dir, "${UUID.randomUUID()}.png"))
+                        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            ViewerAction(Icons.Default.AutoAwesome, R.string.studio_use_edit, !busy, primary = true) {
+                                if (current == item.imageFile) {
+                                    exit { onEdit(current, false) }
+                                } else {
+                                    runAction {
+                                        val copy = withContext(Dispatchers.IO) {
+                                            val dir = File(context.filesDir, "studio_uploads").apply { mkdirs() }
+                                            current.copyTo(File(dir, "${UUID.randomUUID()}.png"))
+                                        }
+                                        exit { onEdit(copy, true) }
                                     }
-                                    onEdit(copy, true)
                                 }
                             }
-                        }
-                        ViewerAction(Icons.Default.Brush, R.string.studio_annotate, !busy) {
-                            runAction {
-                                drawing = withContext(Dispatchers.IO) { checkNotNull(BitmapFactory.decodeFile(current.path)) }
-                            }
-                        }
-                        Box {
-                            ViewerAction(Icons.Default.Crop, R.string.studio_crop, !busy) { cropMenu = true }
-                            DropdownMenu(cropMenu, { cropMenu = false }) {
-                                listOf(1 to 1, 3 to 4, 4 to 3, 9 to 16, 16 to 9).forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text("${option.first} : ${option.second}") },
-                                        onClick = {
-                                            cropMenu = false
-                                            ratio = option
-                                        },
-                                    )
+                            ViewerAction(Icons.Default.Brush, R.string.studio_annotate, !busy) {
+                                runAction {
+                                    drawing = withContext(Dispatchers.IO) { checkNotNull(BitmapFactory.decodeFile(current.path)) }
                                 }
                             }
+                            Box {
+                                ViewerAction(Icons.Default.Crop, R.string.studio_crop, !busy) { cropMenu = true }
+                                DropdownMenu(cropMenu, { cropMenu = false }) {
+                                    listOf(1 to 1, 3 to 4, 4 to 3, 9 to 16, 16 to 9).forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text("${option.first} : ${option.second}") },
+                                            onClick = {
+                                                cropMenu = false
+                                                ratio = option
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            ViewerAction(Icons.Default.RotateRight, R.string.studio_rotate, !busy) { transform(false) }
                         }
-                        ViewerAction(Icons.Default.RotateRight, R.string.studio_rotate, !busy) { transform(false) }
                     }
                 }
             }
@@ -223,6 +249,8 @@ private fun ViewerAction(icon: ImageVector, label: Int, enabled: Boolean, primar
 
 @Composable
 private fun ZoomableStudioImage(file: File, description: String) {
+    val scope = rememberCoroutineScope()
+    var zoomJob by remember(file) { mutableStateOf<Job?>(null) }
     var scale by remember(file) { mutableFloatStateOf(1f) }
     var offset by remember(file) { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().graphicsLayer { clip = true }) {
@@ -230,12 +258,22 @@ private fun ZoomableStudioImage(file: File, description: String) {
             file,
             description,
             Modifier.fillMaxSize().pointerInput(file) {
-                detectTapGestures(onDoubleTap = {
-                    scale = if (scale > 1f) 1f else 2f
-                    offset = Offset.Zero
+                detectTapGestures(onDoubleTap = { tap ->
+                    zoomJob?.cancel()
+                    val startScale = scale
+                    val endScale = if (scale > 1f) 1f else 2f
+                    val startOffset = offset
+                    val endOffset = if (endScale == 1f) Offset.Zero else Offset(size.width / 2f, size.height / 2f) - tap
+                    zoomJob = scope.launch {
+                        animate(0f, 1f, animationSpec = tween(Motion.DurationMedium, easing = Motion.Emphasized)) { value, _ ->
+                            scale = startScale + (endScale - startScale) * value
+                            offset = startOffset + (endOffset - startOffset) * value
+                        }
+                    }
                 })
             }.pointerInput(file) {
                 detectTransformGestures { _, pan, zoom, _ ->
+                    zoomJob?.cancel()
                     scale = (scale * zoom).coerceIn(1f, 5f)
                     val x = size.width * (scale - 1f) / 2
                     val y = size.height * (scale - 1f) / 2
