@@ -452,7 +452,7 @@ fun ShareParamsFlow(
             val clipboard =
                 context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(
-                ClipData.newPlainText("local dream oss params", payload),
+                ClipData.newPlainText("Local Dream OSS params", payload),
             )
             Toast.makeText(context, msgShareCopied, Toast.LENGTH_SHORT).show()
             onCopied()

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./assets/icon.png" width="96" alt="local dream oss">
+<img src="./assets/icon.png" width="96" alt="Local Dream OSS">
 
-# local dream oss
+# Local Dream OSS
 
 A chat-based image studio for Android. Generate and edit images on your device or connect to an OpenAI-compatible image API.
 
@@ -57,7 +57,7 @@ Signing uses the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PA
 
 ## Serve the OpenAI Images API from your phone
 
-Start a model in local dream oss and enable the OpenAI-compatible API. The base URL
+Start a model in Local Dream OSS and enable the OpenAI-compatible API. The base URL
 on the device is `http://127.0.0.1:8081/v1`. From another device, enable LAN
 access and replace 127.0.0.1 with the phone's address. Use a trusted network.
 The optional Bearer key protects model and inference requests. Download links carry their own access tokens. Restart the backend
@@ -139,7 +139,7 @@ python tests/openai_sdk.py /tmp/local-dream-api -v
 
 ## Credits & Acknowledgments
 
-local dream oss is built on top of many excellent open-source projects. Sincere thanks to all the authors and contributors whose work made this project possible.
+Local Dream OSS is built on top of many excellent open-source projects. Sincere thanks to all the authors and contributors whose work made this project possible.
 
 ### C++ Libraries
 
