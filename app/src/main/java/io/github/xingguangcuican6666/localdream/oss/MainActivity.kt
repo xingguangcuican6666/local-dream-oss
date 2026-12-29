@@ -194,7 +194,6 @@ private fun AppContent() {
             ModelRunScreen(
                 modelId = modelId,
                 isRemote = isRemote,
-                studioEntry = backStackEntry.savedStateHandle,
                 navController = navController,
             )
         }

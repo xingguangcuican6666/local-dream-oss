@@ -1,6 +1,7 @@
 package io.github.xingguangcuican6666.localdream.oss.ui.screens
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,6 +70,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         selected = id
         modelStore.selected = id
         error = null
+        localError = null
     }
 
     suspend fun saveProfile(value: ExternalModel) {
@@ -91,6 +93,10 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
     var ignoreLast by mutableStateOf(false)
     var error by mutableStateOf<Int?>(null)
     var running by mutableStateOf(false)
+    var localError by mutableStateOf<String?>(null)
+    var progress by mutableStateOf<Float?>(null)
+    var intermediate by mutableStateOf<Bitmap?>(null)
+    var loadingModel by mutableStateOf(false)
     var loading by mutableStateOf(true)
     val turns get() = chats.find { it.id == chat }?.turns.orEmpty()
     val reference get() = upload ?: target ?: if (ignoreLast) null else turns.lastOrNull()?.result?.imageFile
@@ -116,6 +122,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         store.current = id
         prompt = ""
         error = null
+        localError = null
     }
 
     fun attach(uri: Uri) {
@@ -126,6 +133,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
                 clearReference()
                 upload = file
                 error = null
+                localError = null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -142,6 +150,7 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         target = null
         ignoreLast = false
         error = null
+        localError = null
     }
 
     fun cancel() {
@@ -151,32 +160,53 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() = cancel()
 
+    fun generateOnDevice(model: Model, remote: Boolean, imagesEnabled: Boolean) {
+        if (running) return
+        loadingModel = true
+        generateTurn(model.id) { description, source ->
+            StudioGeneration(getApplication()).run(model, remote, imagesEnabled, description, source) {
+                loadingModel = false
+                progress = it.progress.coerceIn(0f, 1f)
+                if (it.intermediateImage != null) intermediate = it.intermediateImage
+            }
+        }
+    }
+
     fun generate() {
         if (running) return
         val profile = active ?: return
         val request = ImageApi()
         client = request
+        val name = profile.model
+        val id = "API-" + name.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
+        generateTurn(id) { description, source ->
+            val mode = if (source == null) GenerationMode.TXT2IMG else GenerationMode.EDIT
+            val bitmap = request.generate(profile.base, profile.key, name, description, size, source)
+            val params = GenerationParameters(
+                steps = 0, cfg = 0f, seed = null, prompt = description, negativePrompt = "",
+                generationTime = null, width = bitmap.width, height = bitmap.height,
+                runOnCpu = false, scheduler = "API", mode = mode,
+            )
+            StudioResult(bitmap, params)
+        }
+    }
+
+    private fun generateTurn(modelId: String, generate: suspend (String, File?) -> StudioResult) {
         running = true
         error = null
+        localError = null
         val description = prompt.trim()
-        val name = profile.model
         val source = reference
-        val mode = if (source == null) GenerationMode.TXT2IMG else GenerationMode.EDIT
+        val session = chat
         job = viewModelScope.launch {
             try {
-                val bitmap = request.generate(profile.base, profile.key, name, description, size, source)
-                val params = GenerationParameters(
-                    steps = 0, cfg = 0f, seed = null, prompt = description, negativePrompt = "",
-                    generationTime = null, width = bitmap.width, height = bitmap.height,
-                    runOnCpu = false, scheduler = "API", mode = mode,
-                )
-                val id = "API-" + name.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
-                val item = HistoryManager(getApplication()).saveGeneratedImage(id, bitmap, params, mode)
+                val (bitmap, params) = generate(description, source)
+                val item = HistoryManager(getApplication()).saveGeneratedImage(modelId, bitmap, params, params.mode)
                 if (item == null) {
                     error = -1
                 } else {
-                    store.append(chat, item, source)
-                    store.current = chat
+                    store.append(session, item, source)
+                    store.current = session
                     completed()
                     refresh()
                 }
@@ -184,9 +214,16 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: ImageApi.HttpFailure) {
                 error = e.status
-            } catch (_: Exception) {
-                error = 0
+            } catch (e: Exception) {
+                if (client == null) {
+                    localError = e.message ?: getApplication<Application>().getString(R.string.unknown_error)
+                } else {
+                    error = 0
+                }
             } finally {
+                intermediate = null
+                loadingModel = false
+                progress = null
                 running = false
                 client = null
             }
@@ -240,7 +277,25 @@ internal fun Studio(
                     item {
                         Column(wide) {
                             MessageBubble(state.prompt, reference)
-                            LinearProgressIndicator(wide.padding(top = 16.dp))
+                            Spacer(Modifier.height(16.dp))
+                            val fraction = state.progress
+                            Text(
+                                when {
+                                    state.loadingModel -> stringResource(R.string.loading_model)
+                                    fraction == null -> stringResource(R.string.generating)
+                                    else -> stringResource(R.string.generating) + " · ${(fraction * 100).toInt()}%"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            if (fraction == null) {
+                                LinearProgressIndicator(wide)
+                            } else {
+                                LinearProgressIndicator(progress = { fraction }, modifier = wide)
+                            }
+                            state.intermediate?.let { bitmap ->
+                                AsyncImage(bitmap, null, Modifier.fillMaxWidth(0.84f).padding(top = 12.dp).heightIn(max = 260.dp).clip(RoundedCornerShape(20.dp)))
+                            }
                         }
                     }
                 }
@@ -269,6 +324,9 @@ internal fun Studio(
             shadowElevation = 3.dp,
         ) {
             Column(Modifier.padding(8.dp)) {
+                state.localError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
                 state.error?.let { code ->
                     Text(
                         when (code) {

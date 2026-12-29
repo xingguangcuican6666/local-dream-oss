@@ -12,15 +12,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable
-internal fun StudioParameters(model: Model, remote: Boolean, lastSeed: Long?, close: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val prefs = remember { GenerationPreferences(context) }
-    val host = remember { RemoteRepository.getInstance(context) }
-    val images = if (remote) host.useImg2img else context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean("use_img2img", true)
+internal fun Model.studioDefaults(): GenerationPrefs {
+    val model = this
     val size = defaultGenerationSize(model.usesFixedCanvas, model.runOnCpu, model.isDit)
-    val defaults = model.defaults.let {
+    return model.defaults.let {
         GenerationPrefs(
             steps = it.steps,
             cfg = it.cfg,
@@ -32,27 +27,52 @@ internal fun StudioParameters(model: Model, remote: Boolean, lastSeed: Long?, cl
             height = size,
         )
     }
+}
+
+internal suspend fun loadStudioParameters(context: Context, model: Model, remote: Boolean): Pair<GenerationPrefs, List<Resolution>> {
+    val defaults = model.studioDefaults()
+    val prefs = GenerationPreferences(context)
+    val host = RemoteRepository.getInstance(context)
+    var resolutions = emptyList<Resolution>()
+    if (!model.runOnCpu && !model.usesFixedCanvas && !model.isDit) {
+        val patches = if (remote) {
+            host.resolutionsFor(model.id)
+        } else {
+            withContext(Dispatchers.IO) {
+                PatchScanner.scanAvailableResolutions(context, model.id)
+            }
+        }
+        resolutions = (listOf(Resolution(512, 512)) + patches).distinct()
+    }
+    val saved = prefs.getPreferences(model.id).first()
+    val value = if (saved.hasSaved) saved else defaults.copy(prompt = model.defaults.prompt)
+    val resetSize = model.usesFixedCanvas || value.width < 1 || value.height < 1 ||
+        (resolutions.isNotEmpty() && Resolution(value.width, value.height) !in resolutions)
+    val resolved = when {
+        resetSize -> value.copy(width = defaults.width, height = defaults.height)
+        model.isDit -> value.copy(width = snapDitSize(value.width.toFloat()), height = snapDitSize(value.height.toFloat()))
+        else -> value
+    }
+    return resolved to resolutions
+}
+
+@Composable
+internal fun StudioParameters(model: Model, remote: Boolean, lastSeed: Long?, close: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { GenerationPreferences(context) }
+    val host = remember { RemoteRepository.getInstance(context) }
+    val images = if (remote) host.useImg2img else context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean("use_img2img", true)
+    val defaults = model.studioDefaults()
     var draft by remember(model.id) { mutableStateOf<GenerationPrefs?>(null) }
     var resolutions by remember { mutableStateOf(emptyList<Resolution>()) }
     var custom by remember { mutableStateOf(false) }
     var gpu by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     LaunchedEffect(model.id) {
-        if (!model.runOnCpu && !model.usesFixedCanvas && !model.isDit) {
-            val patches = if (remote) {
-                host.resolutionsFor(model.id)
-            } else {
-                withContext(Dispatchers.IO) {
-                    PatchScanner.scanAvailableResolutions(context, model.id)
-                }
-            }
-            resolutions = (listOf(Resolution(512, 512)) + patches).distinct()
-        }
-        val saved = prefs.getPreferences(model.id).first()
-        val value = if (saved.hasSaved) saved else defaults.copy(prompt = model.defaults.prompt)
-        val resetSize = model.usesFixedCanvas || value.width < 1 || value.height < 1 ||
-            (resolutions.isNotEmpty() && Resolution(value.width, value.height) !in resolutions)
-        draft = if (resetSize) value.copy(width = size, height = size) else value
+        val (params, options) = loadStudioParameters(context, model, remote)
+        resolutions = options
+        draft = params
     }
     val v = draft ?: return
     fun resize(w: Int, h: Int) {

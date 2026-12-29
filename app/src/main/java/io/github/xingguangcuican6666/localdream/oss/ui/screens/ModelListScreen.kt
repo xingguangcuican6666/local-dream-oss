@@ -285,13 +285,6 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     val snackbarHostState = remember { SnackbarHostState() }
     var library by rememberSaveable { mutableStateOf(false) }
     val studio = androidx.lifecycle.viewmodel.compose.viewModel<StudioState>()
-    val studioHandle = remember { navController.currentBackStackEntry?.savedStateHandle }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        if (studioHandle?.remove<Boolean>("studioCompleted") == true) {
-            studio.completed()
-            scope.launch { studio.refresh() }
-        }
-    }
     BackHandler(library && !isSelectionMode) { library = false }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -937,11 +930,11 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     actions = {
                         if (!isSelectionMode) {
                             if (!library) {
-                                IconButton(onClick = { library = true }) {
+                                IconButton(enabled = !studio.running, onClick = { library = true }) {
                                     Icon(Icons.Default.Layers, stringResource(R.string.available_models))
                                 }
                             }
-                            IconButton(onClick = { navController.navigate(Screen.History.route) }) {
+                            IconButton(enabled = !studio.running, onClick = { navController.navigate(Screen.History.route) }) {
                                 Icon(Icons.Default.History, stringResource(R.string.history_tab))
                             }
                         }
@@ -992,7 +985,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                             // bar's title from being squeezed by multiple action
                             // icons competing for width.
                             var menuExpanded by remember { mutableStateOf(false) }
-                            IconButton(onClick = { menuExpanded = true }) {
+                            IconButton(enabled = !studio.running, onClick = { menuExpanded = true }) {
                                 Icon(
                                     Icons.Default.MoreVert,
                                     contentDescription = stringResource(R.string.more_options),
@@ -1068,7 +1061,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                     .consumeWindowInsets(paddingValues)
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
-                if (remoteActive) {
+                if (remoteActive && !studio.running) {
                     RemoteModeBanner(
                         deviceName = remoteRepository.connection?.deviceName ?: "",
                         online = remoteRepository.online && !permissionRequired,
@@ -1097,14 +1090,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
                                 studio.error = -3
                                 return@Studio
                             }
-                            studio.store.current = studio.chat
-                            navController.navigate(Screen.ModelRun.createRoute(model.id, remote = remoteActive))
-                            navController.currentBackStackEntry?.savedStateHandle?.apply {
-                                set("studioPrompt", studio.prompt.trim())
-                                set("studioChat", studio.chat)
-                                set("studioSource", studio.reference?.absolutePath)
-                                set("studioPending", true)
-                            }
+                            studio.generateOnDevice(model, remoteActive, canEdit)
                         }
                     }
                     return@Column
