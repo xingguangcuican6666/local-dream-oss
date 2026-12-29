@@ -57,3 +57,6 @@ apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/ggml-hexagon-concat-rows.patch" "${
 apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/ggml-hexagon-rmsnorm-silu-dma.patch" "${SDCPP_DIR}/ggml")
 
 apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/ggml-q4-repack.patch" "${SDCPP_DIR}/ggml")
+
+# Do not add a progress polling delay to every streamed weight batch.
+apply_local_patch("${CMAKE_CURRENT_LIST_DIR}/stable-diffusion.cpp-loader-wakeup.patch" "${SDCPP_DIR}")
