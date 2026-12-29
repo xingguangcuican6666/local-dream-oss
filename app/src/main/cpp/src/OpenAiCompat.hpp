@@ -39,6 +39,7 @@ struct OpenAiRouteOptions {
   std::string api_key;
   std::string active_model;
   bool supports_references = false;
+  nlohmann::json generation_defaults = nlohmann::json::object();
 };
 
 struct OpenAiPreparedRequest {
@@ -312,6 +313,10 @@ inline nlohmann::json buildInternalGenerationJson(
   }
   if (json.contains("size")) {
     applySizeField(json["size"].get<std::string>(), opts, internal_json);
+  }
+  for (const auto *key : {"steps", "cfg", "denoise_strength", "width", "height"}) {
+    if (!internal_json.contains(key) && opts.generation_defaults.contains(key))
+      internal_json[key] = opts.generation_defaults.at(key);
   }
   return internal_json;
 }

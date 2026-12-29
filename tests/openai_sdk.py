@@ -65,6 +65,15 @@ class Routes(unittest.TestCase):
         self.assertEqual(a["output_compression"], 80)
         self.assertEqual(a["prompt"], "月光")
 
+    def test_dit_defaults(self):
+        item, = unpack(self.api.images.generate(prompt="test", size="auto"))
+        self.assertEqual((item["steps"], item["cfg"], item["width"], item["height"]),
+                         (8, 1, 896, 1152))
+        item, = unpack(self.api.images.generate(prompt="test", size="512x512",
+                                                extra_body={"steps": 12, "cfg": 2.5}))
+        self.assertEqual((item["steps"], item["cfg"], item["width"], item["height"]),
+                         (12, 2.5, 512, 512))
+
     def test_encoded_output(self):
         for fmt, magic in [("png", b"\x89PNG"), ("jpeg", b"\xff\xd8")]:
             result = self.api.images.generate(prompt="render", output_format=fmt)

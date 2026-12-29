@@ -10,6 +10,7 @@ import io.github.xingguangcuican6666.localdream.oss.R
 import io.github.xingguangcuican6666.localdream.oss.data.DitEngine
 import io.github.xingguangcuican6666.localdream.oss.data.DitResolution
 import io.github.xingguangcuican6666.localdream.oss.data.Model
+import io.github.xingguangcuican6666.localdream.oss.data.ModelRepository
 import io.github.xingguangcuican6666.localdream.oss.data.ModelStorage
 import io.github.xingguangcuican6666.localdream.oss.utils.LocalNetworkPermission
 import java.io.File
@@ -24,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class BackendService : Service() {
     @Volatile
@@ -623,6 +625,20 @@ class BackendService : Service() {
                 command += listOf("--api_key", openAiApiKey)
             }
             val env = mutableMapOf<String, String>()
+            if (ditEngineDir != null && openAiApiEnabled) {
+                // Reuse the selected model's resolved defaults. Do not rescan model files here.
+                val model = ModelRepository.getInstance(this).models.firstOrNull { it.id == modelId }
+                val defaults = model?.defaults
+                if (defaults != null) {
+                    env["LOCALDREAM_DIT_DEFAULTS"] = JSONObject()
+                        .put("steps", defaults.steps.toInt())
+                        .put("cfg", defaults.cfg)
+                        .put("denoise_strength", defaults.denoiseStrength)
+                        .put("width", width)
+                        .put("height", height)
+                        .toString()
+                }
+            }
 
             val systemLibPaths = mutableListOf(
                 runtimeDir.absolutePath,

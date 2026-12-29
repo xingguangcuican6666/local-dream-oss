@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -646,6 +647,12 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
       pipeline->supportsReferenceEditing(),
   };
 
+  if (opts.isDit()) {
+    if (const auto *raw = std::getenv("LOCALDREAM_DIT_DEFAULTS")) {
+      auto defaults = nlohmann::json::parse(raw, nullptr, false);
+      if (defaults.is_object()) route_opts.generation_defaults = std::move(defaults);
+    }
+  }
   registerOpenAiRoutes(svr, route_opts,
       [pipeline](const nlohmann::json &item, const ProgressCallback &progress) {
         auto req = parseGenerationRequest(

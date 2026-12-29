@@ -4,7 +4,9 @@
 
 int main(int argc, char **) {
   httplib::Server server;
-  registerOpenAiRoutes(server, {false, true, "secret", "test-model", argc > 1},
+  OpenAiRouteOptions opts{false, true, "secret", "test-model", argc > 1};
+  opts.generation_defaults = {{"steps", 8}, {"cfg", 1.0}, {"width", 896}, {"height", 1152}};
+  registerOpenAiRoutes(server, opts,
       [](const nlohmann::json &item, const OpenAiProgress &progress) {
         if (item["prompt"] == "fail") throw std::runtime_error("fixture error");
         if (item["prompt"] != "render")

@@ -679,7 +679,13 @@ class ModelRepository private constructor(private val context: Context) {
         // Imported models have no code-level defaults: config.json (if
         // bundled in the zip) wins, the generic placeholder prompts below
         // only fill what it leaves unset.
-        val placeholders = ModelConfig(
+        val placeholders = if (ditKind == "zimage" &&
+            (modelId.contains("turbo", ignoreCase = true) || modelId.startsWith("MeowNawaNya", ignoreCase = true))
+        ) {
+            // Distilled Z-Image checkpoints do not use a negative CFG pass.
+            // An explicit package config still wins over these defaults.
+            ModelConfig(negativePrompt = "", steps = 8f, cfg = 1f, scheduler = "euler")
+        } else ModelConfig(
             prompt = "masterpiece, best quality, a cat sat on a mat,",
             negativePrompt = "lowres, bad anatomy, bad hands, missing fingers, extra fingers, bad arms, missing legs, missing arms, poorly drawn face, bad face, fused face, cloned face, three crus, fused feet, fused thigh, extra crus, ugly fingers, horn, huge eyes, worst face, 2girl, long fingers, disconnected limbs,",
         )
