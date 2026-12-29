@@ -2,8 +2,10 @@ name: Android Build
 
 on:
   push:
-    branches:
-      - '**'
+    branches-ignore:
+      - dev
+      - main
+  workflow_call:
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-build-${{ github.ref }}
+  group: android-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
