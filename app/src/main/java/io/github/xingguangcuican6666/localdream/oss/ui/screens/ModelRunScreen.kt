@@ -1425,12 +1425,7 @@ fun ModelRunScreen(
             denoiseStrength = if (isFirstRun) defaults.denoiseStrength else prefs.denoiseStrength
             useOpenCL = prefs.useOpenCL
             batchCounts = prefs.batchCounts
-            if (studioChat != null) {
-                steps = studioEntry?.get<Float>("studioSteps") ?: steps
-                cfg = studioEntry?.get<Float>("studioCfg") ?: cfg
-                denoiseStrength = studioEntry?.get<Float>("studioStrength") ?: denoiseStrength
-                batchCounts = 1
-            }
+            if (studioChat != null) batchCounts = 1
             scheduler = if (isFirstRun) defaults.scheduler else prefs.scheduler
             // Without img2img the backend has no VAE encoder, so a stored
             // non-1:1 ratio would silently fall back to 1024x1024 anyway.

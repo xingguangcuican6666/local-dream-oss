@@ -20,7 +20,6 @@
     <string name="studio_empty">Describe an image or add a photo</string>
     <string name="studio_edit_hint">What would you like to change?</string>
     <string name="studio_upload">Add image</string>
-    <string name="studio_tune">Generation settings</string>
     <string name="studio_edit">Edit this image</string>
     <string name="studio_reference">Reference image</string>
     <string name="studio_clear">Remove reference</string>
@@ -29,7 +28,21 @@
     <string name="studio_strength">Denoising · %1$d%%</string>
     <string name="studio_bad_image">Could not read this image. Try another one.</string>
     <string name="studio_disabled">Enable image-to-image generation in settings on the model device.</string>
-    <string name="studio_notice">The provider receives your prompt and any reference image. The optional API key stays in memory and clears when the address changes.</string>
     <string name="studio_http">Request failed (HTTP %1$d). Check the model, key and image editing support.</string>
     <string name="studio_delete_confirm">Remove this chat and its uploads? Generated images remain in history.</string>
+    <string name="studio_external">External models</string>
+    <string name="studio_enter_key">Enter API key</string>
+    <string name="studio_add_api">Add external model</string>
+    <string name="studio_edit_api">Edit external model</string>
+    <string name="studio_alias">Display name (optional)</string>
+    <string name="studio_visibility">Show or hide key</string>
+    <string name="studio_remember">Save encrypted key on this device</string>
+    <string name="studio_profile_error">Could not save. Check device storage or try without saving the key.</string>
+    <string name="studio_copy">Copy settings</string>
+    <string name="studio_apply">Save and select</string>
+    <string name="studio_fetch">Fetch model list</string>
+    <string name="studio_manual">Could not load models. Enter a model ID manually.</string>
+    <string name="studio_search">Search models</string>
+    <string name="studio_notice">The service receives your prompt and reference image. Changing the address clears the key.</string>
+    <string name="studio_tune">Generation settings</string>
 </resources>

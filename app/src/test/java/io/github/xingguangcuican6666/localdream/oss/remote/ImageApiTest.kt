@@ -82,4 +82,18 @@ class ImageApiTest {
             file.delete()
         }
     }
+
+    @Test
+    fun listsProviderModelsWithoutDroppingCustomNames() = runBlocking {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("/proxy/v1/models", request.url.encodedPath)
+            assertEquals("Bearer key", request.header("Authorization"))
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK")
+                .body("""{"data":[{"id":"custom"},{"id":"gpt-image-1"},{"id":"custom"},{}]}""".toResponseBody())
+                .build()
+        }.build()
+        assertEquals(listOf("gpt-image-1", "custom"), ImageApi(client).models("https://example.com/proxy/v1/images/edits", "key"))
+    }
 }

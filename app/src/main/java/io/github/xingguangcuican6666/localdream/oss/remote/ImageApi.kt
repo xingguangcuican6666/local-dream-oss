@@ -47,6 +47,17 @@ internal class ImageApi(baseClient: okhttp3.OkHttpClient = Http.client) {
 
     class HttpFailure(val status: Int) : IOException()
 
+    suspend fun models(base: String, key: String): List<String> = runInterruptible(Dispatchers.IO) {
+        val endpoint = imageEndpoint(base)
+        val url = endpoint.newBuilder().encodedPath(endpoint.encodedPath.removeSuffix("/images/generations") + "/models").build()
+        val request = Request.Builder().url(url).apply {
+            if (key.isNotBlank()) header("Authorization", "Bearer ${key.trim()}")
+        }.build()
+        val data = JSONObject(fetch(request, 4L shl 20).decodeToString()).getJSONArray("data")
+        List(data.length()) { data.optJSONObject(it)?.optString("id").orEmpty() }
+            .filter { it.isNotBlank() }.distinct().sortedByDescending { it.contains("image", ignoreCase = true) }
+    }
+
     suspend fun generate(base: String, key: String, model: String, prompt: String, size: String, reference: File? = null): Bitmap = runInterruptible(Dispatchers.IO) {
         val endpoint = imageEndpoint(base, reference != null)
         val body = if (reference == null) {

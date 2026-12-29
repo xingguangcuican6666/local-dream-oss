@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -35,7 +34,6 @@ import io.github.xingguangcuican6666.localdream.oss.data.*
 import io.github.xingguangcuican6666.localdream.oss.remote.ImageApi
 import java.io.File
 import java.util.UUID
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -44,17 +42,50 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
     val store = StudioChats(app)
     var chat by mutableStateOf(store.current)
     var chats by mutableStateOf(emptyList<StudioChat>())
-    var showChats by mutableStateOf(false)
     var prompt by mutableStateOf("")
-    var api by mutableStateOf(false)
-    var selected by mutableStateOf("")
-    var base by mutableStateOf("https://api.openai.com/v1")
-    var key by mutableStateOf("")
-    var model by mutableStateOf("gpt-image-1")
-    var size by mutableStateOf("")
-    var steps by mutableStateOf<Float?>(null)
-    var cfg by mutableStateOf<Float?>(null)
-    var strength by mutableStateOf<Float?>(null)
+    private val modelStore = StudioModels(app)
+    var profiles by mutableStateOf(emptyList<ExternalModel>())
+        private set
+    var selected by mutableStateOf(modelStore.selected)
+        private set
+    val active get() = profiles.find { it.id == selected }
+    private val sizes = mutableStateMapOf<String, String>()
+    var size: String
+        get() = sizes[selected].orEmpty()
+        set(value) {
+            sizes[selected] = value
+        }
+    var profilesLoaded by mutableStateOf(false)
+        private set
+
+    init {
+        viewModelScope.launch {
+            profiles = modelStore.read()
+            profilesLoaded = true
+        }
+    }
+
+    fun select(id: String) {
+        selected = id
+        modelStore.selected = id
+        error = null
+    }
+
+    suspend fun saveProfile(value: ExternalModel) {
+        val next = profiles.filterNot { it.id == value.id } + value
+        modelStore.write(next)
+        profiles = next
+        select(value.id)
+    }
+
+    suspend fun deleteProfile(id: String) {
+        val next = profiles.filterNot { it.id == id }
+        modelStore.write(next)
+        profiles = next
+        sizes.remove(id)
+        if (selected == id) select("")
+    }
+
     var upload by mutableStateOf<File?>(null)
     var target by mutableStateOf<File?>(null)
     var ignoreLast by mutableStateOf(false)
@@ -85,7 +116,6 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
         store.current = id
         prompt = ""
         error = null
-        showChats = false
     }
 
     fun attach(uri: Uri) {
@@ -123,17 +153,18 @@ internal class StudioState(app: Application) : AndroidViewModel(app) {
 
     fun generate() {
         if (running) return
+        val profile = active ?: return
         val request = ImageApi()
         client = request
         running = true
         error = null
         val description = prompt.trim()
-        val name = model.trim()
+        val name = profile.model
         val source = reference
         val mode = if (source == null) GenerationMode.TXT2IMG else GenerationMode.EDIT
         job = viewModelScope.launch {
             try {
-                val bitmap = request.generate(base, key.trim(), name, description, size, source)
+                val bitmap = request.generate(profile.base, profile.key, name, description, size, source)
                 val params = GenerationParameters(
                     steps = 0, cfg = 0f, seed = null, prompt = description, negativePrompt = "",
                     generationTime = null, width = bitmap.width, height = bitmap.height,
@@ -176,13 +207,14 @@ internal fun Studio(
     val localLabel = stringResource(if (remote) R.string.studio_host else R.string.studio_device)
     val focus = LocalFocusManager.current
     var settings by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<String?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    val profile = state.active
     var preview by remember { mutableStateOf<HistoryItem?>(null) }
     val wide = Modifier.fillMaxWidth()
     val list = rememberLazyListState()
     val turns = state.turns
     val reference = state.reference
-    val idle = !state.running && !state.loading
+    val idle = !state.running && !state.loading && state.profilesLoaded
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) state.attach(uri)
     }
@@ -277,16 +309,33 @@ internal fun Studio(
                     }
                     IconButton({
                         focus.clearFocus()
-                        settings = true
+                        if (profile == null && selected == null) choosing = true else settings = true
                     }, enabled = idle) {
                         Icon(Icons.Default.Tune, stringResource(R.string.studio_tune))
                     }
-                    TextButton({
-                        focus.clearFocus()
-                        settings = true
-                    }, Modifier.weight(1f), enabled = idle) {
-                        Text(if (state.api) "API · " + state.model else selected?.name ?: localLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(4.dp))
+                    Surface(
+                        onClick = {
+                            focus.clearFocus()
+                            choosing = true
+                        },
+                        enabled = idle,
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                profile?.title ?: selected?.name ?: stringResource(R.string.studio_choose),
+                                Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
+                        }
                     }
+                    Spacer(Modifier.width(12.dp))
                     if (state.running) {
                         FilledIconButton(state::cancel) { Icon(Icons.Default.Stop, stringResource(R.string.cancel)) }
                     } else {
@@ -294,9 +343,9 @@ internal fun Studio(
                             onClick = {
                                 focus.clearFocus()
                                 when {
-                                    state.api && (state.model.isBlank() || state.base.isBlank()) -> settings = true
-                                    state.api -> state.generate()
-                                    selected == null -> settings = true
+                                    profile?.needsKey == true -> choosing = true
+                                    profile != null -> state.generate()
+                                    selected == null -> choosing = true
                                     else -> onRun(selected)
                                 }
                             },
@@ -307,91 +356,14 @@ internal fun Studio(
             }
         }
     }
-    deleting?.let { id ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            text = { Text(stringResource(R.string.studio_delete_confirm)) },
-            confirmButton = {
-                TextButton({
-                    state.store.remove(id)
-                    state.chats = state.chats.filterNot { it.id == id }
-                    if (state.chat == id) state.switch()
-                    deleting = null
-                }) { Text(stringResource(R.string.studio_remove)) }
-            },
-            dismissButton = {
-                TextButton({ deleting = null }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
-    }
-    if (state.showChats) {
-        ModalBottomSheet(onDismissRequest = { state.showChats = false }) {
-            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                item {
-                    FilledTonalButton({ state.switch() }, wide) { Text(stringResource(R.string.studio_new)) }
-                }
-                items(state.chats, key = { it.id }) { chat ->
-                    ListItem(
-                        headlineContent = { Text(chat.turns.first().result.params.prompt, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { AsyncImage(chat.turns.last().result.imageFile, null, Modifier.size(44.dp)) },
-                        modifier = Modifier.clickable { if (chat.id == state.chat) state.showChats = false else state.switch(chat.id) },
-                        trailingContent = {
-                            IconButton({ deleting = chat.id }) { Icon(Icons.Default.Delete, stringResource(R.string.studio_remove)) }
-                        },
-                    )
-                }
-            }
-        }
+    if (choosing) {
+        StudioModelPicker(state, models, selected, localLabel, onLibrary) { choosing = false }
     }
     if (settings) {
-        ModalBottomSheet(
-            onDismissRequest = { settings = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            Column(wide.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(wide, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!state.api, { state.api = false }, { Text(localLabel) })
-                    FilterChip(state.api, { state.api = true }, { Text("OpenAI API") })
-                }
-                if (state.api) {
-                    ApiFields(state)
-                } else {
-                    selected?.let {
-                        val defaults = it.defaults
-                        val steps = state.steps ?: defaults.steps
-                        val cfg = state.cfg ?: defaults.cfg
-                        val strength = state.strength ?: defaults.denoiseStrength
-                        Text(stringResource(R.string.studio_steps, steps.toInt()))
-                        Slider(steps, { value -> state.steps = value.roundToInt().toFloat() }, valueRange = 1f..100f)
-                        Text("CFG · " + "%.1f".format(cfg))
-                        Slider(cfg, { value -> state.cfg = value }, valueRange = 0f..20f)
-                        if (reference != null) {
-                            Text(stringResource(R.string.studio_strength, (strength * 100).roundToInt()))
-                            Slider(strength, { value -> state.strength = value }, valueRange = 0.01f..1f)
-                        }
-                    }
-                    models.forEach { model ->
-                        Row(
-                            wide.clickable {
-                                state.selected = model.id
-                                state.steps = null
-                                state.cfg = null
-                                state.strength = null
-                            }.padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(model.id == selected?.id, onClick = null)
-                            Spacer(Modifier.width(12.dp))
-                            Text(model.name)
-                        }
-                    }
-                    OutlinedButton({
-                        settings = false
-                        onLibrary()
-                    }, wide) { Text(stringResource(R.string.available_models)) }
-                }
-                Button({ settings = false }, wide) { Text(stringResource(R.string.studio_done)) }
-            }
+        if (profile != null) {
+            StudioApiParameters(state, profile) { settings = false }
+        } else if (selected != null) {
+            StudioParameters(selected, remote, turns.lastOrNull { it.result.modelId == selected.id }?.result?.params?.seed) { settings = false }
         }
     }
     preview?.let { item ->
@@ -425,57 +397,6 @@ private fun MessageBubble(prompt: String, source: File?) {
                     Spacer(Modifier.height(8.dp))
                 }
                 Text(prompt)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ApiFields(state: StudioState) {
-    var sizes by remember { mutableStateOf(false) }
-    val wide = Modifier.fillMaxWidth()
-    OutlinedTextField(
-        state.base,
-        {
-            state.base = it
-            state.key = ""
-        },
-        wide,
-        enabled = !state.running,
-        label = { Text("Base URL") },
-        singleLine = true,
-    )
-    OutlinedTextField(
-        state.model,
-        { state.model = it },
-        wide,
-        enabled = !state.running,
-        label = { Text(stringResource(R.string.studio_model)) },
-        singleLine = true,
-    )
-    OutlinedTextField(
-        state.key,
-        { state.key = it },
-        wide,
-        enabled = !state.running,
-        label = { Text("API Key") },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-    )
-    Text(stringResource(R.string.studio_notice), style = MaterialTheme.typography.bodySmall)
-    if (state.base.trim().startsWith("http:", true)) {
-        Text(stringResource(R.string.studio_plain), color = MaterialTheme.colorScheme.error)
-    }
-    Box {
-        OutlinedButton({ sizes = true }, wide, enabled = !state.running) {
-            Text(state.size.ifEmpty { stringResource(R.string.studio_auto) } + "  ▾")
-        }
-        DropdownMenu(sizes, { sizes = false }) {
-            listOf("", "1024x1024", "1536x1024", "1024x1536", "512x512").forEach { value ->
-                DropdownMenuItem(text = { Text(value.ifEmpty { stringResource(R.string.studio_auto) }) }, onClick = {
-                    state.size = value
-                    sizes = false
-                })
             }
         }
     }
