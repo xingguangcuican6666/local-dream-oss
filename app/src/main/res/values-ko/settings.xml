@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_workspace">작업 공간</string>
+    <string name="settings_system">시스템</string>
+    <string name="settings_generation">이미지 생성</string>
+    <string name="settings_generation_summary">이미지 변환 및 생성 과정 미리보기</string>
+    <string name="settings_img2img">이미지에서 이미지 생성</string>
+    <string name="settings_prompts_summary">태그 자동 완성, 사전 및 임베딩</string>
+    <string name="settings_models">모델 다운로드</string>
+    <string name="settings_models_summary">다운로드 소스 및 저장 위치</string>
+    <string name="settings_memory">메모리 관리</string>
+    <string name="settings_memory_summary">저메모리 모드 및 단계별 로드</string>
+    <string name="settings_network">로컬 서버</string>
+    <string name="settings_network_summary">OpenAI 호환 API 및 LAN 액세스</string>
+    <string name="settings_data">데이터 및 유지 관리</string>
+    <string name="settings_data_summary">파일, 백업, 정리 및 로그</string>
+    <string name="settings_about">앱 정보</string>
+    <string name="about_project">GitHub 프로젝트</string>
+    <string name="about_releases">출시 내역</string>
+    <string name="about_issues">문제 신고</string>
+    <string name="about_docs">모델 사용 안내</string>
+    <string name="about_credits">감사 및 라이선스</string>
+    <string name="about_upstream">원본 프로젝트</string>
+    <string name="about_license">Local Dream OSS 변경 사항</string>
+    <string name="about_upstream_license">원본 라이선스</string>
+    <string name="about_devices">지원 기기</string>
+    <string name="about_link_error">링크를 열 수 있는 브라우저가 없습니다</string>
+</resources>

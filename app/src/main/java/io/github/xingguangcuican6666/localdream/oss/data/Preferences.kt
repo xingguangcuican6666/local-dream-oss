@@ -13,6 +13,13 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "generation_prefs")
 
+internal data class DownloadSource(val id: String, val url: String) {
+    companion object {
+        val HuggingFace = DownloadSource("huggingface", "https://huggingface.co/")
+        val Mirror = DownloadSource("hf-mirror", "https://hf-mirror.com/")
+    }
+}
+
 class GenerationPreferences(private val context: Context) {
     private fun getPromptKey(modelId: String) = stringPreferencesKey("${modelId}_prompt")
     private fun getNegativePromptKey(modelId: String) = stringPreferencesKey("${modelId}_negative_prompt")
@@ -95,27 +102,20 @@ class GenerationPreferences(private val context: Context) {
         context.dataStore.edit { it[SHARE_CLEAR_CLIPBOARD_KEY] = value }
     }
 
-    suspend fun saveBaseUrl(url: String) {
-        context.dataStore.edit { preferences ->
-            preferences[BASE_URL_KEY] = url
+    internal val downloadSource by lazy {
+        context.dataStore.data.map {
+            DownloadSource(it[SELECTED_SOURCE_KEY] ?: DownloadSource.HuggingFace.id, it[BASE_URL_KEY] ?: DownloadSource.HuggingFace.url)
         }
     }
 
-    suspend fun getBaseUrl(): String = context.dataStore.data
-        .map { preferences ->
-            preferences[BASE_URL_KEY] ?: "https://huggingface.co/"
-        }.first()
-
-    suspend fun saveSelectedSource(source: String) {
-        context.dataStore.edit { preferences ->
-            preferences[SELECTED_SOURCE_KEY] = source
+    internal suspend fun saveDownloadSource(source: DownloadSource) {
+        context.dataStore.edit {
+            it[SELECTED_SOURCE_KEY] = source.id
+            it[BASE_URL_KEY] = source.url
         }
     }
 
-    suspend fun getSelectedSource(): String = context.dataStore.data
-        .map { preferences ->
-            preferences[SELECTED_SOURCE_KEY] ?: "huggingface"
-        }.first()
+    suspend fun getBaseUrl(): String = downloadSource.first().url
 
     suspend fun saveAllFields(
         modelId: String,

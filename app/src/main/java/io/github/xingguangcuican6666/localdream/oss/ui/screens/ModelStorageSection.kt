@@ -5,21 +5,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,11 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.xingguangcuican6666.localdream.oss.R
@@ -137,74 +126,51 @@ internal fun ModelStorageSection() {
         }
     }
 
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Default.FolderShared,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
+    SettingsGroup(R.string.model_storage) {
+        SettingsRadioRow(
+            title = locationLabel(Location.INTERNAL),
+            description = stringResource(R.string.model_storage_internal_hint),
+            selected = current == Location.INTERNAL,
+            enabled = true,
+            onClick = { choose(Location.INTERNAL) },
+        )
+        SettingsDivider()
+        val supported = ModelStorage.isPublicStorageSupported()
+        SettingsRadioRow(
+            title = locationLabel(Location.DOWNLOADS),
+            description = if (supported) {
+                stringResource(R.string.model_storage_public_hint)
+            } else {
+                stringResource(R.string.model_storage_public_unsupported)
+            },
+            selected = current == Location.DOWNLOADS,
+            enabled = supported,
+            onClick = { choose(Location.DOWNLOADS) },
+        )
+        if (pending != null && moveState !is MoveState.Moving) {
+            SettingsDivider()
             Text(
-                stringResource(R.string.model_storage),
-                style = MaterialTheme.typography.titleMedium,
+                stringResource(R.string.model_storage_pending, locationLabel(pending)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(16.dp),
             )
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            StorageOption(
-                title = locationLabel(Location.INTERNAL),
-                description = stringResource(R.string.model_storage_internal_hint),
-                selected = current == Location.INTERNAL,
-                enabled = true,
-                onClick = { choose(Location.INTERNAL) },
-            )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            val supported = ModelStorage.isPublicStorageSupported()
-            StorageOption(
-                title = locationLabel(Location.DOWNLOADS),
-                description = if (supported) {
-                    stringResource(R.string.model_storage_public_hint)
-                } else {
-                    stringResource(R.string.model_storage_public_unsupported)
-                },
-                selected = current == Location.DOWNLOADS,
-                enabled = supported,
-                onClick = { choose(Location.DOWNLOADS) },
-            )
-            if (pending != null && moveState !is MoveState.Moving) {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        if (accessLost) {
+            SettingsDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
-                    stringResource(R.string.model_storage_pending, locationLabel(pending)),
+                    stringResource(R.string.model_storage_access_lost),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp),
                 )
-            }
-            if (accessLost) {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.model_storage_access_lost),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Button(onClick = { requestAccess(null) }) {
-                        Text(stringResource(R.string.model_storage_grant))
-                    }
+                Button(onClick = { requestAccess(null) }) {
+                    Text(stringResource(R.string.model_storage_grant))
                 }
             }
         }
@@ -243,46 +209,6 @@ internal fun ModelStorageSection() {
 private fun locationLabel(location: Location): String = when (location) {
     Location.INTERNAL -> stringResource(R.string.model_storage_internal)
     Location.DOWNLOADS -> stringResource(R.string.model_storage_public, ModelStorage.PUBLIC_FOLDER)
-}
-
-@Composable
-private fun StorageOption(
-    title: String,
-    description: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (enabled) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                },
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-    }
 }
 
 /**

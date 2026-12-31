@@ -13,7 +13,7 @@
     <string name="listen_on_all_addresses_hint">Let other devices on the same network reach the backend (port 8081). Off = local only.</string>
     <string name="openai_compat_api">OpenAI-compatible API</string>
     <string name="openai_compat_api_hint">List models, stream and edit images, or generate images through chat at http://127.0.0.1:8081/v1.</string>
-    <string name="openai_api_key">OpenAI API key</string>
+    <string name="openai_api_key">Local API key</string>
     <string name="openai_api_key_hint">Optional. Leave blank for anonymous access, or set a key to require `Authorization: Bearer &lt;key&gt;` on the OpenAI-compatible routes.</string>
     <string name="listen_on_all_addresses_blocked">Local access only. Allow Nearby devices to restore LAN access.</string>
     <string name="tag_autocomplete">Tag autocomplete</string>
@@ -85,7 +85,7 @@
     <string name="got_it">Got It!</string>
     <string name="yes">Yes</string>
     <string name="about_app">Note</string>
-    <string name="must_read">This APP supports running stable diffusion image generation on CPU/GPU and some Qualcomm NPUs.\n\nSD1.5 models are supported on Snapdragon NPUs with Hexagon V68 architecture or newer.\n\nSDXL models are supported on Snapdragon 8 Gen 3 and newer devices.\n\nIf your chip is outside the above scope, you can only run on CPU/GPU.\n\nThis project is open source at https://github.com/xororz/local-dream where you can view the source code or submit issues\n\nDocumentation: https://ld.chino.icu</string>
+    <string name="must_read">This APP supports running stable diffusion image generation on CPU/GPU and some Qualcomm NPUs.\n\nSD1.5 models are supported on Snapdragon NPUs with Hexagon V68 architecture or newer.\n\nSDXL models are supported on Snapdragon 8 Gen 3 and newer devices.\n\nIf your chip is outside the above scope, you can only run on CPU/GPU.</string>
     <string name="help">Help</string>
     <string name="more_options">More</string>
 
@@ -97,7 +97,6 @@
     </plurals>
     <string name="download">Download</string>
     <string name="download_from">Download From</string>
-    <string name="download_settings_hint">Download from huggingface or other mirror url</string>
     <string name="source_huggingface">Hugging Face</string>
     <string name="source_hf_mirror">hf-mirror</string>
     <string name="source_custom">Custom</string>
@@ -116,9 +115,9 @@
     <string name="no_cpu_models">No Models</string>
     <string name="no_npu_models">No Models</string>
     <string name="no_dit_models">No Models</string>
-    <string name="img2img_hint">Use img2img feature. Turn off if you don\'t need or encounter any problems. Turning it off also disables SDXL aspect ratio and UltraFix.</string>
+    <string name="img2img_hint">Use a reference image to guide generation. Turning this off also disables SDXL aspect ratio controls and UltraFix.</string>
     <string name="show_process">Show Generation Process</string>
-    <string name="show_process_hint">Only works for NPU models. Show intermediate generation steps. This will slow down generation speed. Enable only when curious about the process.</string>
+    <string name="show_process_hint">Preview intermediate steps on NPU models. This slows down generation.</string>
     <string name="preview_stride">Preview Stride</string>
     <plurals name="preview_stride_hint">
         <item quantity="one">Update preview every %d step (1–10).</item>
@@ -270,7 +269,6 @@
 
     <!-- Settings -->
     <string name="download_source">Download Source</string>
-    <string name="feature_settings">Feature Settings</string>
 
     <!-- Custom Model -->
     <string name="add_custom_model">Add Custom Model</string>

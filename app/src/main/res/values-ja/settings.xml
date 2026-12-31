@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_workspace">ワークスペース</string>
+    <string name="settings_system">システム</string>
+    <string name="settings_generation">画像生成</string>
+    <string name="settings_generation_summary">画像からの生成、生成中のプレビュー</string>
+    <string name="settings_img2img">画像から画像を生成</string>
+    <string name="settings_prompts_summary">タグ補完、辞書、Embedding</string>
+    <string name="settings_models">モデルのダウンロード</string>
+    <string name="settings_models_summary">ダウンロード元と保存先</string>
+    <string name="settings_memory">メモリ管理</string>
+    <string name="settings_memory_summary">低メモリモードと段階的な読み込み</string>
+    <string name="settings_network">ローカルサーバー</string>
+    <string name="settings_network_summary">OpenAI 互換 API と LAN アクセス</string>
+    <string name="settings_data">データとメンテナンス</string>
+    <string name="settings_data_summary">ファイル、バックアップ、クリーンアップ、ログ</string>
+    <string name="settings_about">このアプリについて</string>
+    <string name="about_project">GitHub プロジェクト</string>
+    <string name="about_releases">リリース一覧</string>
+    <string name="about_issues">問題を報告</string>
+    <string name="about_docs">モデルの使い方</string>
+    <string name="about_credits">謝辞とライセンス</string>
+    <string name="about_upstream">元のプロジェクト</string>
+    <string name="about_license">Local Dream OSS の独自の変更</string>
+    <string name="about_upstream_license">元のライセンス</string>
+    <string name="about_devices">対応デバイス</string>
+    <string name="about_link_error">リンクを開くブラウザがありません</string>
+</resources>

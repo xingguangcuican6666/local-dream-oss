@@ -12,7 +12,7 @@
     <string name="listen_on_all_addresses_hint">允许同一网络下的其他设备访问后端（端口 8081）。关闭则只接受本机访问。</string>
     <string name="openai_compat_api">OpenAI 兼容 API</string>
     <string name="openai_compat_api_hint">服务地址为 http://127.0.0.1:8081/v1，支持查询模型、流式生图、编辑和聊天生图。</string>
-    <string name="openai_api_key">OpenAI API Key</string>
+    <string name="openai_api_key">本机 API 密钥</string>
     <string name="openai_api_key_hint">可选。留空则无需认证；填写后，OpenAI 兼容路由需要携带 `Authorization: Bearer &lt;key&gt;`。</string>
     <string name="listen_on_all_addresses_blocked">目前仅限本机访问。允许访问「附近的设备」后将恢复局域网访问。</string>
     <string name="tag_autocomplete">Tag 联想</string>
@@ -82,7 +82,7 @@
     <string name="got_it">知道了!</string>
     <string name="yes">是</string>
     <string name="about_app">须知</string>
-    <string name="must_read">此APP支持在CPU/GPU和部分高通NPU上运行stable diffusion图像生成。\n\n支持在 Hexagon V68 架构及以上的骁龙 NPU 上运行 SD1.5 模型。\n\n支持在骁龙 8 Gen 3 及更新的设备上运行 SDXL 模型。\n\n若您的芯片不在上述范围内，则只能使用 CPU/GPU 运行。\n\n本项目在 https://github.com/xororz/local-dream 开源，可以在github上查看源代码或提交问题\n\n文档：https://ld.chino.icu</string>
+    <string name="must_read">此APP支持在CPU/GPU和部分高通NPU上运行stable diffusion图像生成。\n\n支持在 Hexagon V68 架构及以上的骁龙 NPU 上运行 SD1.5 模型。\n\n支持在骁龙 8 Gen 3 及更新的设备上运行 SDXL 模型。\n\n若您的芯片不在上述范围内，则只能使用 CPU/GPU 运行。</string>
     <string name="help">帮助</string>
     <string name="more_options">更多</string>
 
@@ -93,7 +93,6 @@
     </plurals>
     <string name="download">下载</string>
     <string name="download_from">下载地址</string>
-    <string name="download_settings_hint">设置模型下载地址\n默认为https://huggingface.co/\n国内用户可使用镜像https://hf-mirror.com/</string>
     <string name="source_huggingface">Hugging Face</string>
     <string name="source_hf_mirror">hf-mirror</string>
     <string name="source_custom">自定义</string>
@@ -112,9 +111,9 @@
     <string name="no_cpu_models">暂无模型</string>
     <string name="no_npu_models">暂无模型</string>
     <string name="no_dit_models">暂无模型</string>
-    <string name="img2img_hint">开启img2img功能，如果你不需要或遇到问题请关闭。关闭后SDXL宽高比和UltraFix将无法使用</string>
+    <string name="img2img_hint">使用参考图生成图片。关闭后也将停用 SDXL 宽高比设置和 UltraFix。</string>
     <string name="show_process">显示生成过程</string>
-    <string name="show_process_hint">仅对NPU模型生效。开启后将显示扩散模型的中间生成步骤。这会降低生成速度，仅在好奇图像生成过程时开启，正常情况下请关闭。</string>
+    <string name="show_process_hint">预览生成中的画面。仅支持 NPU 模型，开启后生成速度会变慢。</string>
     <string name="preview_stride">预览步长</string>
     <plurals name="preview_stride_hint">
         <item quantity="other">每 %d 步更新一次预览（1–10）。</item>
@@ -259,7 +258,6 @@
 
     <!-- Settings -->
     <string name="download_source">下载源</string>
-    <string name="feature_settings">功能设置</string>
 
     <!-- Custom Model -->
     <string name="add_custom_model">添加自定义模型</string>

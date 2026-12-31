@@ -12,7 +12,8 @@
     <string name="listen_on_all_addresses_hint">同じネットワーク上の他のデバイスからバックエンド（ポート 8081）にアクセスできるようにします。オフの場合はローカルのみ。</string>
     <string name="openai_compat_api">OpenAI 互換 API</string>
     <string name="openai_compat_api_hint">http://127.0.0.1:8081/v1 でモデルの確認、ストリーミング画像生成、編集、チャットでの画像生成ができます。</string>
-    <string name="openai_api_key">OpenAI API キー</string>
+    <string name="studio_visibility">キーの表示切り替え</string>
+    <string name="openai_api_key">ローカル API キー</string>
     <string name="openai_api_key_hint">任意です。空欄なら認証不要、設定すると OpenAI 互換ルートで `Authorization: Bearer &lt;key&gt;` が必須になります。</string>
     <string name="listen_on_all_addresses_blocked">現在はこの端末からのみアクセスできます。「付近のデバイス」を許可すると、LAN アクセスが再開されます。</string>
     <string name="tag_autocomplete">タグ補完</string>
@@ -82,7 +83,7 @@
     <string name="got_it">わかった</string>
     <string name="yes">はい</string>
     <string name="about_app">重要</string>
-    <string name="must_read">このアプリは、CPU/GPU および一部の Qualcomm 製 NPU 上で Stable Diffusion による画像生成を実行できます。\n\nSD1.5 モデルは、Hexagon V68 アーキテクチャ以降の Snapdragon NPU で動作します。\n\nSDXL モデルは、Snapdragon 8 Gen 3 以降のデバイスで動作します。\n\n上記に該当しないチップでは、CPU/GPU のみでの実行となります。\n\nこのプロジェクトはオープンソースで、\nhttps://github.com/xororz/local-dream\nにてソースコードの閲覧や Issue の報告ができます。\n\nドキュメント：https://ld.chino.icu</string>
+    <string name="must_read">このアプリは、CPU/GPU および一部の Qualcomm 製 NPU 上で Stable Diffusion による画像生成を実行できます。\n\nSD1.5 モデルは、Hexagon V68 アーキテクチャ以降の Snapdragon NPU で動作します。\n\nSDXL モデルは、Snapdragon 8 Gen 3 以降のデバイスで動作します。\n\n上記に該当しないチップでは、CPU/GPU のみでの実行となります。</string>
     <string name="help">ヘルプ</string>
     <string name="more_options">その他</string>
 
@@ -93,7 +94,6 @@
     </plurals>
     <string name="download">ダウンロード</string>
     <string name="download_from">ダウンロード先</string>
-    <string name="download_settings_hint">huggingface または 他のミラーのURL</string>
     <string name="source_huggingface">Hugging Face</string>
     <string name="source_hf_mirror">hf-mirror</string>
     <string name="source_custom">カスタム</string>
@@ -112,9 +112,9 @@
     <string name="no_cpu_models">モデルなし</string>
     <string name="no_npu_models">モデルなし</string>
     <string name="no_dit_models">モデルなし</string>
-    <string name="img2img_hint">img2img機能を使用します。必要がない場合や問題が発生した場合はオフにしてください。オフにするとSDXLのアスペクト比指定とUltraFixも無効になります。</string>
+    <string name="img2img_hint">参照画像を使って画像を生成します。オフにすると SDXL の縦横比設定と UltraFix も無効になります。</string>
     <string name="show_process">生成プロセスを表示</string>
-    <string name="show_process_hint">NPU モデル専用機能です。</string>
+    <string name="show_process_hint">生成中の画像をプレビューします。NPU モデル専用で、生成速度が低下します。</string>
     <string name="preview_stride">プレビューストライド</string>
     <plurals name="preview_stride_hint">
         <item quantity="other">%d ステップごとにプレビューを更新します (1 ～ 10)。</item>
@@ -259,7 +259,6 @@
 
     <!-- Settings -->
     <string name="download_source">ダウンロード先</string>
-    <string name="feature_settings">機能設定</string>
 
     <!-- Custom Model -->
     <string name="add_custom_model">カスタムモデルを追加</string>

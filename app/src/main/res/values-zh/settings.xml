@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_workspace">工作台</string>
+    <string name="settings_system">系统</string>
+    <string name="settings_generation">图像生成</string>
+    <string name="settings_generation_summary">图生图、生成过程预览</string>
+    <string name="settings_img2img">图生图</string>
+    <string name="settings_prompts_summary">Tag 联想、词典与 Embedding</string>
+    <string name="settings_models">模型下载</string>
+    <string name="settings_models_summary">下载源、模型存储位置</string>
+    <string name="settings_memory">内存优化</string>
+    <string name="settings_memory_summary">低内存模式、分阶段加载</string>
+    <string name="settings_network">本机服务</string>
+    <string name="settings_network_summary">OpenAI 兼容 API、局域网访问</string>
+    <string name="settings_data">数据与维护</string>
+    <string name="settings_data_summary">文件管理、备份恢复、清理与日志</string>
+    <string name="settings_about">关于</string>
+    <string name="about_project">GitHub 项目主页</string>
+    <string name="about_releases">版本发布记录</string>
+    <string name="about_issues">反馈问题</string>
+    <string name="about_docs">模型使用指南</string>
+    <string name="about_credits">致谢与许可</string>
+    <string name="about_upstream">上游项目</string>
+    <string name="about_license">本项目原创与修改部分</string>
+    <string name="about_upstream_license">上游许可</string>
+    <string name="about_devices">设备支持</string>
+    <string name="about_link_error">未找到能打开链接的浏览器</string>
+</resources>
