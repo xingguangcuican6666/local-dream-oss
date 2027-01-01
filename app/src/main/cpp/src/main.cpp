@@ -91,6 +91,7 @@ struct ServerOptions {
   bool lowram = false;
   bool anima_seq_dit = false;  // (anima+lowram) never co-resident DiT halves
   bool openai_api_enabled = true;
+  bool lazy_api = false;
   std::string api_key;
   bool upscaler_mode = false;
   bool convert_mode = false;
@@ -157,6 +158,7 @@ static void showHelp() {
          "                         DiT from disk instead of keeping it resident\n"
          "  --anima_seq_dit        (anima+lowram) never keep both DiT halves "
          "resident; for 12GB devices\n"
+         "  --lazy_api             Serve model metadata before loading weights\n"
          "  --no_openai_api        Disable OpenAI-compatible image routes\n"
          "  --api_key <key>        Require Bearer auth for OpenAI-compatible "
          "routes\n"
@@ -193,6 +195,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
     OPT_UPSCALER_MODE,
     OPT_LOWRAM,
     OPT_ANIMA_SEQ_DIT,
+    OPT_LAZY_API,
     OPT_NO_OPENAI_API,
     OPT_API_KEY,
     OPT_DIT_CONVROT,
@@ -216,6 +219,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
       {"upscaler_mode", pal::no_argument, NULL, OPT_UPSCALER_MODE},
       {"lowram", pal::no_argument, NULL, OPT_LOWRAM},
       {"anima_seq_dit", pal::no_argument, NULL, OPT_ANIMA_SEQ_DIT},
+      {"lazy_api", pal::no_argument, NULL, OPT_LAZY_API},
       {"no_openai_api", pal::no_argument, NULL, OPT_NO_OPENAI_API},
       {"api_key", pal::required_argument, NULL, OPT_API_KEY},
       {"dit_convrot", pal::no_argument, NULL, OPT_DIT_CONVROT},
@@ -283,6 +287,9 @@ static ServerOptions processCommandLine(int argc, char **argv) {
       case OPT_ANIMA_SEQ_DIT:
         opts.anima_seq_dit = true;
         break;
+      case OPT_LAZY_API:
+        opts.lazy_api = true;
+        break;
       case OPT_NO_OPENAI_API:
         opts.openai_api_enabled = false;
         break;
@@ -305,6 +312,7 @@ static ServerOptions processCommandLine(int argc, char **argv) {
   }
 
   if (opts.upscaler_mode || opts.convert_mode) return opts;
+  if (opts.lazy_api && typeStr.empty() && opts.model_dir.empty()) return opts;
 
   if (typeStr == "sd15cpu")
     opts.type = ServerOptions::ModelType::kSd15Cpu;
@@ -399,15 +407,15 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
             : "";
     std::string vae_path = (dir / "vae.safetensors").string();
     for (const auto &p : {dit_path, llm_path, vae_path}) {
-      if (!std::filesystem::exists(p)) showHelpAndExit("File not found: " + p);
+      if (!std::filesystem::exists(p)) throw std::runtime_error("File not found: " + p);
     }
     if (!llm_vision_path.empty() && !std::filesystem::exists(llm_vision_path))
-      showHelpAndExit("File not found: " + llm_vision_path);
-    if (opts.lib_dir.empty()) showHelpAndExit("Missing --lib_dir for DiT");
+      throw std::runtime_error("File not found: " + llm_vision_path);
+    if (opts.lib_dir.empty()) throw std::runtime_error("Missing --lib_dir for DiT");
     const std::string engine_path =
         (std::filesystem::path(opts.lib_dir) / "libdit_engine.so").string();
     if (!std::filesystem::exists(engine_path))
-      showHelpAndExit("DiT engine not installed: " + engine_path);
+      throw std::runtime_error("DiT engine not installed: " + engine_path);
     dit_model_kind kind = DIT_MODEL_QWEN_IMAGE_2_1;
     switch (opts.type) {
       case ServerOptions::ModelType::kZImage:
@@ -458,7 +466,7 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
     };
     if (!vae_encoder_path.empty()) required.push_back(vae_encoder_path);
     for (const auto &p : required) {
-      if (!std::filesystem::exists(p)) showHelpAndExit("File not found: " + p);
+      if (!std::filesystem::exists(p)) throw std::runtime_error("File not found: " + p);
     }
     return std::make_unique<PipelineAnima>(
         text_encoder, opts.model_dir, clip_path, unet_part1_path,
@@ -489,7 +497,7 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
     required.push_back((dir / "token_emb_2.bin").string());
   }
   for (const auto &p : required) {
-    if (!std::filesystem::exists(p)) showHelpAndExit("File not found: " + p);
+    if (!std::filesystem::exists(p)) throw std::runtime_error("File not found: " + p);
   }
 
   switch (opts.type) {
@@ -513,26 +521,146 @@ static std::unique_ptr<Pipeline> createPipeline(const ServerOptions &opts,
   }
 }
 
+// Metadata requests need neither the tokenizer nor model weights. Token counting
+// may initialize the tokenizer independently. Model initialization and generation
+// share the same lock so concurrent first requests cannot allocate two pipelines.
+struct ModelRuntime {
+  explicit ModelRuntime(const ServerOptions &options) : opts(options) {}
+  const ServerOptions &opts;
+  std::once_flag tokenizer_once;
+  std::unique_ptr<TextEncoder> text_encoder;
+  std::unique_ptr<Pipeline> pipeline;
+  MNN::Interpreter *safety_interpreter = nullptr;
+  MNN::Session *safety_session = nullptr;
+
+  ~ModelRuntime() { resetPipeline(); }
+
+  void resetPipeline() {
+    pipeline.reset();
+    if (safety_session) safety_interpreter->releaseSession(safety_session);
+    delete safety_interpreter;
+    safety_interpreter = nullptr;
+    safety_session = nullptr;
+  }
+
+  TextEncoder *tokenizer() {
+    std::call_once(tokenizer_once, [this] {
+      const std::filesystem::path model_dir(opts.model_dir);
+      const bool fixed_chunks = opts.isSdxl() && !opts.isMnn() &&
+          std::ifstream(model_dir / "qnn_context.txt").peek() != std::ifstream::traits_type::eof();
+      // The DiT models use the Qwen3 tokenizer with no 77-token chunking, so
+      // /tokenize should count the prompt whole like the MNN formats do.
+      int max_chunks = (opts.isMnn() || opts.isDit()) ? 0 : 1;
+      if (opts.isSdxl()) {
+        if (opts.isMnn()) max_chunks = 0;
+        else if (fixed_chunks) max_chunks = 3;
+        else if (std::filesystem::exists(model_dir / "154.patch"))
+          max_chunks = std::filesystem::exists(model_dir / "231.patch") ? 3 : 2;
+      }
+      text_encoder = std::make_unique<TextEncoder>(opts.isSdxl(), opts.isAnima(), max_chunks, fixed_chunks);
+      text_encoder->loadTokenizer((model_dir / "tokenizer.json").string());
+      if (opts.isAnima())
+        text_encoder->loadT5Tokenizer((model_dir / "tokenizer_t5.json").string());
+      // DiT handles its own text embeddings in the engine.
+      if (opts.isDit()) return;
+      // Textual-inversion embeddings live two levels above the model dir.
+      std::filesystem::path embeddingsPath =
+          std::filesystem::path(opts.model_dir).parent_path().parent_path() /
+          "embeddings";
+      if (std::filesystem::exists(embeddingsPath)) {
+        try {
+          text_encoder->loadTextualInversions(embeddingsPath.string());
+          QNN_INFO("Loaded %zu embeddings (SDXL=%d) from %s",
+                   text_encoder->embeddingCount(), opts.isSdxl() ? 1 : 0,
+                   embeddingsPath.string().c_str());
+        } catch (const std::exception &e) {
+          QNN_WARN("Failed to load embeddings: %s", e.what());
+        }
+      } else {
+        QNN_INFO("Embeddings directory not found: %s",
+                 embeddingsPath.string().c_str());
+      }
+    });
+    return text_encoder.get();
+  }
+
+  bool supportsReferences() const {
+    return !opts.no_img2img && (opts.type == ServerOptions::ModelType::kFlux2Klein ||
+                               opts.type == ServerOptions::ModelType::kQwenImage21);
+  }
+
+  GenerationRequest parse(const nlohmann::json &json) const {
+    const bool tiling = opts.type == ServerOptions::ModelType::kSd15Npu ||
+                        opts.type == ServerOptions::ModelType::kSdxl;
+    return parseGenerationRequest(json, opts.isSdxl(), opts.isAnima(),
+                                  !opts.no_img2img, supportsReferences(),
+                                  tiling && !opts.no_img2img);
+  }
+
+  // Only called before listen() or under g_generation_mutex. A failed load
+  // leaves the listener alive and the next valid request may try again.
+  Pipeline &load() {
+    if (pipeline) return *pipeline;
+    try {
+      pipeline = createPipeline(opts, *tokenizer());
+      if (!opts.isDit()) text_encoder->loadEmbeddingTables(opts.model_dir);
+      if (!opts.safety_checker_path.empty()) {
+        safety_interpreter =
+            createMnnInterpreterMmap(opts.safety_checker_path.c_str());
+        if (!safety_interpreter)
+          throw std::runtime_error("Failed load Safety MNN: " + opts.safety_checker_path);
+        MnnSessionOptions safety_opts;
+        safety_opts.num_threads = 1;
+        safety_session = createMnnSession(safety_interpreter, safety_opts);
+        if (!safety_session) {
+          throw std::runtime_error("Failed to create safety checker session");
+        } else {
+          QNN_INFO("Persistent MNN Safety session created.");
+          auto input =
+              safety_interpreter->getSessionInput(safety_session, nullptr);
+          safety_interpreter->resizeTensor(input, {1, 224, 224, 3});
+          safety_interpreter->resizeSession(safety_session);
+          safety_interpreter->releaseModel();
+        }
+        pipeline->setSafetyChecker(safety_interpreter, safety_session,
+                                   opts.nsfw_threshold);
+      }
+
+      if (!opts.isMnn() && (!opts.isDit() || !opts.qnn_lib_dir.empty())) {
+        const std::string &qnn_lib_dir =
+            opts.qnn_lib_dir.empty() ? opts.lib_dir : opts.qnn_lib_dir;
+        if (qnn_lib_dir.empty()) throw std::runtime_error("Missing QNN library directory");
+        if (!qnn_runtime::isInitialized() && !qnn_runtime::init(qnn_lib_dir))
+          throw std::runtime_error("Failed get QNN system func ptrs.");
+      }
+
+      if (!pipeline->initialize())
+        throw std::runtime_error("Pipeline initialization failed");
+      return *pipeline;
+    } catch (...) {
+      resetPipeline();
+      throw;
+    }
+  }
+};
+
 // Serializes accelerator work. Besides sharing pipeline state, DiT generation
 // and QNN upscaling must not compete for HTP memory in the same process.
 static std::mutex g_generation_mutex;
 
-static GenerationResult runGenerationLocked(Pipeline *pipeline,
+static GenerationResult runGenerationLocked(ModelRuntime &runtime,
                                             GenerationRequest &req,
                                             const ProgressCallback &cb) {
   std::lock_guard<std::mutex> generation_lock(g_generation_mutex);
-  return pipeline->generate(req, cb);
+  return runtime.load().generate(req, cb);
 }
 
-static void registerGenerateEndpoint(httplib::Server &svr, Pipeline *pipeline) {
-  svr.Post("/generate", [pipeline](const httplib::Request &request,
+static void registerGenerateEndpoint(httplib::Server &svr, ModelRuntime &runtime) {
+  svr.Post("/generate", [&runtime](const httplib::Request &request,
                                    httplib::Response &res) {
     try {
       auto json = nlohmann::json::parse(request.body);
-      auto req = std::make_shared<GenerationRequest>(parseGenerationRequest(
-          json, pipeline->isSdxl(), pipeline->isAnima(),
-          pipeline->supportsImg2Img(), pipeline->supportsReferenceEditing(),
-          pipeline->supportsUltrafix()));
+      auto req = std::make_shared<GenerationRequest>(runtime.parse(json));
 
       std::cout << "Req Rcvd: P:" << req->prompt
                 << " NP:" << req->negative_prompt << " S:" << req->steps
@@ -548,10 +676,10 @@ static void registerGenerateEndpoint(httplib::Server &svr, Pipeline *pipeline) {
       res.set_header("Connection", "keep-alive");
       res.set_chunked_content_provider(
           "text/event-stream",
-          [pipeline, req](intptr_t, httplib::DataSink &sink) -> bool {
+          [&runtime, req](intptr_t, httplib::DataSink &sink) -> bool {
             try {
               auto result = runGenerationLocked(
-                  pipeline, *req, [&sink, &req](int s, int t,
+                  runtime, *req, [&sink, &req](int s, int t,
                                                 const std::string &img) {
                     nlohmann::json p = {
                         {"type", "progress"}, {"step", s}, {"total_steps", t}};
@@ -635,16 +763,20 @@ static void registerGenerateEndpoint(httplib::Server &svr, Pipeline *pipeline) {
 }
 
 static void registerOpenAiImageEndpoints(httplib::Server &svr,
-                                         Pipeline *pipeline,
-                                         const ServerOptions &opts) {
+                                         ModelRuntime &runtime) {
+  const auto &opts = runtime.opts;
   if (!opts.openai_api_enabled) return;
+  if (opts.model_dir.empty()) {
+    registerOpenAiRoutes(svr, {false, false, opts.api_key, ""}, {});
+    return;
+  }
 
   OpenAiRouteOptions route_opts = {
-      pipeline->isSdxl() || pipeline->isAnima(),
-      pipeline->supportsImg2Img(),
+      opts.isSdxl() || opts.isAnima(),
+      !opts.no_img2img,
       opts.api_key,
       std::filesystem::path(opts.model_dir).filename().string(),
-      pipeline->supportsReferenceEditing(),
+      runtime.supportsReferences(),
   };
 
   if (opts.isDit()) {
@@ -654,12 +786,9 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
     }
   }
   registerOpenAiRoutes(svr, route_opts,
-      [pipeline](const nlohmann::json &item, const ProgressCallback &progress) {
-        auto req = parseGenerationRequest(
-            item, pipeline->isSdxl(), pipeline->isAnima(),
-            pipeline->supportsImg2Img(), pipeline->supportsReferenceEditing(),
-            pipeline->supportsUltrafix());
-        auto result = runGenerationLocked(pipeline, req, progress);
+      [&runtime](const nlohmann::json &item, const ProgressCallback &progress) {
+        auto req = runtime.parse(item);
+        auto result = runGenerationLocked(runtime, req, progress);
         return OpenAiResult{encodeResultImage(
             result, req.output_format, item.value("output_compression", 95)),
             result.width, result.height};
@@ -667,8 +796,8 @@ static void registerOpenAiImageEndpoints(httplib::Server &svr,
 }
 
 // Binary protocol upscale endpoint - optimized for performance.
-static void registerUpscaleEndpoint(httplib::Server &svr) {
-  svr.Post("/upscale", [](const httplib::Request &req, httplib::Response &res) {
+static void registerUpscaleEndpoint(httplib::Server &svr, const ServerOptions &opts) {
+  svr.Post("/upscale", [&opts](const httplib::Request &req, httplib::Response &res) {
     std::unique_ptr<QnnModel> tempUpscalerApp = nullptr;
     std::unique_lock<std::mutex> inference_lock;
 
@@ -707,15 +836,12 @@ static void registerUpscaleEndpoint(httplib::Server &svr) {
                is_mnn_model ? "MNN" : "QNN",
                is_mnn_model && use_opencl ? " (OpenCL)" : "");
 
-      if (!is_mnn_model && !qnn_runtime::isInitialized()) {
-        throw std::runtime_error(
-            "QNN runtime is not initialized for upscaling");
-      }
-
-      // Keep QNN upscaling and generation mutually exclusive. The upscaler is
-      // released at the end of this request, so it does not stay resident when
-      // the user returns to generation.
       inference_lock = std::unique_lock<std::mutex>(g_generation_mutex);
+      if (!is_mnn_model && !qnn_runtime::isInitialized()) {
+        const auto &dir = opts.qnn_lib_dir.empty() ? opts.lib_dir : opts.qnn_lib_dir;
+        if (dir.empty() || !qnn_runtime::init(dir))
+          throw std::runtime_error("QNN runtime is not initialized for upscaling");
+      }
 
       std::vector<uint8_t> image_data(req.body.begin(), req.body.end());
 
@@ -836,12 +962,13 @@ static void registerUpscaleEndpoint(httplib::Server &svr) {
 }
 
 static void registerTokenizeEndpoint(httplib::Server &svr,
-                                     TextEncoder *text_encoder) {
-  svr.Post("/tokenize", [text_encoder](const httplib::Request &req,
+                                     ModelRuntime &runtime) {
+  svr.Post("/tokenize", [&runtime](const httplib::Request &req,
                                        httplib::Response &res) {
     try {
       auto json = nlohmann::json::parse(req.body);
       std::string text = json.value("prompt", std::string());
+      auto *text_encoder = runtime.tokenizer();
       // Anima counts with the T5 tokenizer against the context length (512),
       // far longer than CLIP's 77.
       const int chunks = text_encoder->max_chunks_ == 0
@@ -878,99 +1005,15 @@ int main(int argc, char **argv) {
     return EXIT_SUCCESS;
   }
 
-  std::unique_ptr<TextEncoder> text_encoder;
-  std::unique_ptr<Pipeline> pipeline;
-  MNN::Interpreter *safety_interpreter = nullptr;
-  MNN::Session *safety_session = nullptr;
-
+  ModelRuntime runtime(opts);
   if (opts.upscaler_mode) {
-    QNN_INFO("Upscaler mode - skipping MNN and QNN model initialization");
-    // QNN upscalers need --lib_dir; MNN-only upscaling runs without it.
     if (!opts.lib_dir.empty() && !qnn_runtime::init(opts.lib_dir))
       showHelpAndExit("Failed get QNN system func ptrs.");
-  } else {
-    const std::filesystem::path model_dir(opts.model_dir);
-    const bool fixed_chunks = opts.isSdxl() && !opts.isMnn() &&
-        std::ifstream(model_dir / "qnn_context.txt").peek() != std::ifstream::traits_type::eof();
-    // The DiT models use the Qwen3 tokenizer with no 77-token chunking, so
-    // /tokenize should count the prompt whole like the MNN formats do.
-    int max_chunks = (opts.isMnn() || opts.isDit()) ? 0 : 1;
-    if (opts.isSdxl()) {
-      if (opts.isMnn()) max_chunks = 0;
-      else if (fixed_chunks) max_chunks = 3;
-      else if (std::filesystem::exists(model_dir / "154.patch"))
-        max_chunks = std::filesystem::exists(model_dir / "231.patch") ? 3 : 2;
-    }
-    text_encoder = std::make_unique<TextEncoder>(opts.isSdxl(), opts.isAnima(), max_chunks, fixed_chunks);
+  } else if (!opts.lazy_api) {
     try {
-      const std::filesystem::path mdir(opts.model_dir);
-      text_encoder->loadTokenizer((mdir / "tokenizer.json").string());
-      // Anima's LLM adapter is fed by a second (T5) tokenizer.
-      if (opts.isAnima())
-        text_encoder->loadT5Tokenizer((mdir / "tokenizer_t5.json").string());
+      runtime.load();
     } catch (const std::exception &e) {
-      std::cerr << "Failed load tokenizer: " << e.what() << std::endl;
-      return EXIT_FAILURE;
-    }
-
-    pipeline = createPipeline(opts, *text_encoder);
-    // The embedding tables and textual inversions belong to the CLIP encoders
-    // the core runs itself; a DiT package ships neither, and its text encoder
-    // lives inside the engine.
-    if (!opts.isDit()) text_encoder->loadEmbeddingTables(opts.model_dir);
-
-    // Textual-inversion embeddings live two levels above the model dir.
-    std::filesystem::path embeddingsPath =
-        std::filesystem::path(opts.model_dir).parent_path().parent_path() /
-        "embeddings";
-    if (opts.isDit()) {
-      // no-op: see above
-    } else if (std::filesystem::exists(embeddingsPath)) {
-      try {
-        text_encoder->loadTextualInversions(embeddingsPath.string());
-        QNN_INFO("Loaded %zu embeddings (SDXL=%d) from %s",
-                 text_encoder->embeddingCount(), opts.isSdxl() ? 1 : 0,
-                 embeddingsPath.string().c_str());
-      } catch (const std::exception &e) {
-        QNN_WARN("Failed to load embeddings: %s", e.what());
-      }
-    } else {
-      QNN_INFO("Embeddings directory not found: %s",
-               embeddingsPath.string().c_str());
-    }
-
-    if (!opts.safety_checker_path.empty()) {
-      safety_interpreter =
-          createMnnInterpreterMmap(opts.safety_checker_path.c_str());
-      if (!safety_interpreter)
-        showHelpAndExit("Failed load Safety MNN: " + opts.safety_checker_path);
-      MnnSessionOptions safety_opts;
-      safety_opts.num_threads = 1;
-      safety_session = createMnnSession(safety_interpreter, safety_opts);
-      if (!safety_session) {
-        QNN_ERROR("Failed create persistent MNN Safety session!");
-      } else {
-        QNN_INFO("Persistent MNN Safety session created.");
-        auto input =
-            safety_interpreter->getSessionInput(safety_session, nullptr);
-        safety_interpreter->resizeTensor(input, {1, 224, 224, 3});
-        safety_interpreter->resizeSession(safety_session);
-        safety_interpreter->releaseModel();
-      }
-      pipeline->setSafetyChecker(safety_interpreter, safety_session,
-                                 opts.nsfw_threshold);
-    }
-
-    if (!opts.isMnn() && (!opts.isDit() || !opts.qnn_lib_dir.empty())) {
-      const std::string &qnn_lib_dir =
-          opts.qnn_lib_dir.empty() ? opts.lib_dir : opts.qnn_lib_dir;
-      if (qnn_lib_dir.empty()) showHelpAndExit("Missing QNN library directory");
-      if (!qnn_runtime::init(qnn_lib_dir))
-        showHelpAndExit("Failed get QNN system func ptrs.");
-    }
-
-    if (!pipeline->initialize()) {
-      std::cerr << "ERROR: Pipeline initialization failed!\n";
+      std::cerr << "Model initialization failed: " << e.what() << std::endl;
       return EXIT_FAILURE;
     }
   }
@@ -990,19 +1033,34 @@ int main(int argc, char **argv) {
     res.status = 200;
   });
 
-  if (pipeline) registerGenerateEndpoint(svr, pipeline.get());
-  if (pipeline) registerOpenAiImageEndpoints(svr, pipeline.get(), opts);
-  registerUpscaleEndpoint(svr);
-  if (text_encoder) registerTokenizeEndpoint(svr, text_encoder.get());
+  // The app uses the native endpoints on loopback. In automatic API mode,
+  // clients on the LAN must also present the configured key on those endpoints.
+  if (opts.lazy_api && !opts.api_key.empty()) {
+    svr.set_pre_routing_handler([&opts](const httplib::Request &req,
+                                        httplib::Response &res) {
+      using Result = httplib::Server::HandlerResponse;
+      if (req.method != "POST" || req.remote_addr == "127.0.0.1" ||
+          req.remote_addr == "::1" || req.remote_addr == "::ffff:127.0.0.1" ||
+          (req.path != "/generate" && req.path != "/tokenize" && req.path != "/upscale"))
+        return Result::Unhandled;
+      try {
+        requireOpenAiAuthorization(req, {false, false, opts.api_key, ""});
+        return Result::Unhandled;
+      } catch (const OpenAiHttpError &e) {
+        setOpenAiError(res, e.status, e.what(), e.type);
+        return Result::Handled;
+      }
+    });
+  }
+
+  if (!opts.model_dir.empty() && !opts.upscaler_mode) {
+    registerGenerateEndpoint(svr, runtime);
+    registerTokenizeEndpoint(svr, runtime);
+  }
+  if (!opts.upscaler_mode) registerOpenAiImageEndpoints(svr, runtime);
+  if (opts.upscaler_mode || !opts.model_dir.empty()) registerUpscaleEndpoint(svr, opts);
 
   std::cout << "Server listening on " << opts.listen_address << ":" << opts.port
             << std::endl;
-  svr.listen(opts.listen_address.c_str(), opts.port);
-
-  // --- Cleanup ---
-  pipeline.reset();
-  if (safety_session) safety_interpreter->releaseSession(safety_session);
-  delete safety_interpreter;
-
-  return EXIT_SUCCESS;
+  return svr.listen(opts.listen_address.c_str(), opts.port) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

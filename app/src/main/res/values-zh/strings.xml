@@ -11,7 +11,7 @@
     <string name="listen_on_all_addresses">允许局域网访问</string>
     <string name="listen_on_all_addresses_hint">允许同一网络下的其他设备访问后端（端口 8081）。关闭则只接受本机访问。</string>
     <string name="openai_compat_api">OpenAI 兼容 API</string>
-    <string name="openai_compat_api_hint">服务地址为 http://127.0.0.1:8081/v1，支持查询模型、流式生图、编辑和聊天生图。</string>
+    <string name="openai_compat_api_hint">打开应用时自动启动 http://127.0.0.1:8081/v1，首次生图或编辑图片时才加载模型。</string>
     <string name="openai_api_key">本机 API 密钥</string>
     <string name="openai_api_key_hint">可选。留空则无需认证；填写后，OpenAI 兼容路由需要携带 `Authorization: Bearer &lt;key&gt;`。</string>
     <string name="listen_on_all_addresses_blocked">目前仅限本机访问。允许访问「附近的设备」后将恢复局域网访问。</string>
@@ -535,7 +535,7 @@
     <string name="model_storage_access_lost">“所有文件访问权限”已被关闭，无法读取 Download 文件夹中的模型。</string>
     <string name="model_storage_grant">授予权限</string>
     <string name="model_storage_no_access">未授予“所有文件访问权限”</string>
-    <string name="model_storage_busy">请先等待下载和生成完成</string>
+    <string name="model_storage_busy">请先等待下载和生成完成，并关闭本机 API 后再移动模型。</string>
     <string name="model_storage_move_title">移动模型？</string>
     <string name="model_storage_move_confirm">将把 %1$s 的模型和嵌入移动到 %2$s。完成前请保持 Local Dream OSS 打开。</string>
     <string name="model_storage_moving">正在移动模型…</string>

@@ -123,6 +123,7 @@ internal fun NetworkSettings(prefs: SharedPreferences) {
                 prefs.edit { putString("openai_api_key", value) }
             }
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LocalApiStatus()
                 OutlinedTextField(
                     value = key,
                     onValueChange = ::update,

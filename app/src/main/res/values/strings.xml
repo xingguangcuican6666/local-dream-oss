@@ -12,7 +12,7 @@
     <string name="listen_on_all_addresses">Allow LAN access</string>
     <string name="listen_on_all_addresses_hint">Let other devices on the same network reach the backend (port 8081). Off = local only.</string>
     <string name="openai_compat_api">OpenAI-compatible API</string>
-    <string name="openai_compat_api_hint">List models, stream and edit images, or generate images through chat at http://127.0.0.1:8081/v1.</string>
+    <string name="openai_compat_api_hint">Opening Local Dream OSS starts http://127.0.0.1:8081/v1. The model loads on the first image generation or edit request.</string>
     <string name="openai_api_key">Local API key</string>
     <string name="openai_api_key_hint">Optional. Leave blank for anonymous access, or set a key to require `Authorization: Bearer &lt;key&gt;` on the OpenAI-compatible routes.</string>
     <string name="listen_on_all_addresses_blocked">Local access only. Allow Nearby devices to restore LAN access.</string>
@@ -547,7 +547,7 @@
     <string name="model_storage_access_lost">All files access was turned off, so models in the Download folder cannot be read.</string>
     <string name="model_storage_grant">Grant access</string>
     <string name="model_storage_no_access">All files access was not granted</string>
-    <string name="model_storage_busy">Wait for downloads and generation to finish first</string>
+    <string name="model_storage_busy">Finish downloads and generation, then turn off the local API before moving models.</string>
     <string name="model_storage_move_title">Move models?</string>
     <string name="model_storage_move_confirm">%1$s of models and embeddings will be moved to %2$s. Keep Local Dream OSS open until it finishes.</string>
     <string name="model_storage_moving">Moving models…</string>

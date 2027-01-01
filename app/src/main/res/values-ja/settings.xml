@@ -25,4 +25,8 @@
     <string name="about_upstream_license">元のライセンス</string>
     <string name="about_devices">対応デバイス</string>
     <string name="about_link_error">リンクを開くブラウザがありません</string>
+    <string name="api_loading">API を起動中…</string>
+    <string name="api_serving">API の準備完了 · %1$s</string>
+    <string name="api_no_model">API は起動済みです。ローカルモデルをダウンロードまたはインポートしてください。</string>
+    <string name="api_remote_paused">リモートホストに接続中はローカル API が停止します。</string>
 </resources>

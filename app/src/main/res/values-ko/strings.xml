@@ -9,7 +9,7 @@
     <string name="capture_logs">로그 수집</string>
     <string name="capture_logs_hint">모델 실행 중 앱 로그를 수집하고 종료 후 표시합니다</string>
     <string name="openai_compat_api">OpenAI 호환 API</string>
-    <string name="openai_compat_api_hint">http://127.0.0.1:8081/v1 에서 모델을 조회하거나 이미지를 생성하고 편집할 수 있습니다. 스트리밍과 채팅을 통한 이미지 생성도 지원합니다.</string>
+    <string name="openai_compat_api_hint">앱을 열면 http://127.0.0.1:8081/v1 이 자동으로 시작됩니다. 처음 이미지를 생성하거나 편집할 때 모델을 불러옵니다.</string>
     <string name="openai_api_key">로컬 API 키</string>
     <string name="openai_api_key_hint">비워 두면 인증 없이 접근할 수 있습니다. 키를 설정하면 OpenAI 호환 API 요청에 Authorization: Bearer &lt;key&gt; 헤더가 필요합니다.</string>
     <string name="studio_visibility">키 표시 또는 숨기기</string>
@@ -536,7 +536,7 @@
     <string name="model_storage_access_lost">"모든 파일 액세스" 권한이 꺼져 Download 폴더의 모델을 읽을 수 없습니다.</string>
     <string name="model_storage_grant">권한 허용</string>
     <string name="model_storage_no_access">"모든 파일 액세스" 권한이 허용되지 않았습니다</string>
-    <string name="model_storage_busy">다운로드와 생성이 끝날 때까지 기다려 주세요</string>
+    <string name="model_storage_busy">다운로드와 생성이 끝나면 로컬 API를 끈 후 모델을 이동하세요.</string>
     <string name="model_storage_move_title">모델을 이동할까요?</string>
     <string name="model_storage_move_confirm">%1$s의 모델과 임베딩을 %2$s(으)로 이동합니다. 완료될 때까지 Local Dream OSS을 열어 두세요.</string>
     <string name="model_storage_moving">모델 이동 중…</string>

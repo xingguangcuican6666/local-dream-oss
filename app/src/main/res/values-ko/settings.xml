@@ -25,4 +25,8 @@
     <string name="about_upstream_license">원본 라이선스</string>
     <string name="about_devices">지원 기기</string>
     <string name="about_link_error">링크를 열 수 있는 브라우저가 없습니다</string>
+    <string name="api_loading">API 시작 중…</string>
+    <string name="api_serving">API 준비 완료 · %1$s</string>
+    <string name="api_no_model">API가 시작되었습니다. 로컬 모델을 다운로드하거나 가져오세요.</string>
+    <string name="api_remote_paused">원격 호스트에 연결하는 동안 로컬 API가 일시 중지됩니다.</string>
 </resources>

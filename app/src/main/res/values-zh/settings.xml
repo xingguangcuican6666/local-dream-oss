@@ -25,4 +25,8 @@
     <string name="about_upstream_license">上游许可</string>
     <string name="about_devices">设备支持</string>
     <string name="about_link_error">未找到能打开链接的浏览器</string>
+    <string name="api_loading">正在启动 API…</string>
+    <string name="api_serving">服务已就绪 · %1$s</string>
+    <string name="api_no_model">服务已启动，请先下载或导入本机模型。</string>
+    <string name="api_remote_paused">连接远程主机时，本机 API 暂停服务。</string>
 </resources>

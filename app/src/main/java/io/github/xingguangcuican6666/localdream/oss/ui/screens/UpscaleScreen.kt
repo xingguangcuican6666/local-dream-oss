@@ -51,12 +51,10 @@ import io.github.xingguangcuican6666.localdream.oss.data.UpscalerRepository
 import io.github.xingguangcuican6666.localdream.oss.navigation.popBackStackIfResumed
 import io.github.xingguangcuican6666.localdream.oss.remote.RemoteProtocol
 import io.github.xingguangcuican6666.localdream.oss.service.BackendService
-import io.github.xingguangcuican6666.localdream.oss.service.BackgroundGenerationService
 import io.github.xingguangcuican6666.localdream.oss.service.ModelDownloadService
 import io.github.xingguangcuican6666.localdream.oss.ui.components.BlockingProgressOverlay
 import io.github.xingguangcuican6666.localdream.oss.ui.components.SmoothCircularWavyProgressIndicator
 import io.github.xingguangcuican6666.localdream.oss.ui.theme.Motion
-import io.github.xingguangcuican6666.localdream.oss.utils.LocalNetworkPermission
 import io.github.xingguangcuican6666.localdream.oss.utils.UPSCALER_NATIVE_SCALE
 import io.github.xingguangcuican6666.localdream.oss.utils.performUpscale
 import io.github.xingguangcuican6666.localdream.oss.utils.saveImage
@@ -103,8 +101,9 @@ fun UpscaleScreen(navController: NavController, modifier: Modifier = Modifier) {
         return
     }
     val remoteClient = remember { if (isRemote) remoteRepository.client() else null }
-    val backendHost = remoteClient?.generationHost
-        ?: BackgroundGenerationService.LOCAL_BACKEND_HOST
+    // The local image API may already own 8081. This screen launches a
+    // separate upscale-only process and must send its requests to that process.
+    val backendHost = remoteClient?.generationHost ?: "localhost:$UPSCALE_PORT"
     val availableUpscalers =
         if (isRemote) remoteRepository.remoteUpscalers() else upscalerRepository.upscalers
     LaunchedEffect(Unit) {
@@ -186,30 +185,14 @@ fun UpscaleScreen(navController: NavController, modifier: Modifier = Modifier) {
                     return@launch
                 }
 
-                val listenOnAllRequested = context.getSharedPreferences(
-                    "app_prefs",
-                    Context.MODE_PRIVATE,
-                ).getBoolean("listen_on_all_addresses", false)
-                val listenOnAll = listenOnAllRequested &&
-                    LocalNetworkPermission.isGranted(context)
-                if (listenOnAllRequested && !listenOnAll) {
-                    Log.w(
-                        "UpscaleScreen",
-                        "LAN listen requested without permission; binding localhost only",
-                    )
-                }
-                var command = listOf(
+                val command = listOf(
                     executableFile.absolutePath,
                     "--upscaler_mode",
                     "--lib_dir",
                     runtimeDir.absolutePath,
                     "--port",
-                    "8081",
+                    UPSCALE_PORT.toString(),
                 )
-                if (listenOnAll) {
-                    command = command + "--listen_all"
-                }
-
                 val env = mutableMapOf<String, String>()
                 val systemLibPaths = mutableListOf(
                     runtimeDir.absolutePath,
@@ -970,3 +953,5 @@ fun ZoomableImage(
         )
     }
 }
+
+private const val UPSCALE_PORT = 8082

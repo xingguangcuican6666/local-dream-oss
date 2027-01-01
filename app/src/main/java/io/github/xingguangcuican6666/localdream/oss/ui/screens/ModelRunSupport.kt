@@ -95,6 +95,7 @@ internal suspend fun checkBackendHealth(
     expectedModelId: String,
     onHealthy: () -> Unit,
     onUnhealthy: () -> Unit,
+    expectedResolution: Pair<Int, Int>? = null,
 ) = withContext(Dispatchers.IO) {
     try {
         val startTime = System.currentTimeMillis()
@@ -146,7 +147,9 @@ internal suspend fun checkBackendHealth(
                     // model switch (and the stop grace window) the previous model
                     // can still be alive, so also require the service to report it
                     // is serving the model this screen wants before declaring ready.
-                    if (healthy && servingModelId.value == expectedModelId) {
+                    if (healthy && servingModelId.value == expectedModelId &&
+                        (expectedResolution == null || BackendService.servingResolution.value == expectedResolution)
+                    ) {
                         withContext(Dispatchers.Main) {
                             onHealthy()
                         }

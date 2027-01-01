@@ -1314,14 +1314,14 @@ fun ModelRunScreen(
                 // first, so a delayed stop can never kill it.
                 remoteRepository.stopHostBackendAsync(modelId)
             } else {
-                // Use an explicit STOP command instead of stopService(): when the
+                // Release this screen’s backend through the service command queue: when the
                 // backend was just started, its Service may not have reached
                 // onCreate yet, and stopService() on a not-yet-running Service is a
                 // no-op that would leak the native process. Routing through
-                // onStartCommand(ACTION_STOP) guarantees the stop is honored after
+                // onStartCommand(ACTION_RELEASE) applies the API keep-alive policy after
                 // the pending start, mirroring BackgroundGenerationService.stop().
                 val backendServiceIntent = Intent(context, BackendService::class.java)
-                    .setAction(BackendService.ACTION_STOP)
+                    .setAction(BackendService.ACTION_RELEASE)
                 context.startForegroundService(backendServiceIntent)
             }
             isRunning = false
@@ -1890,6 +1890,7 @@ fun ModelRunScreen(
             checkBackendHealth(
                 backendState = BackendService.backendState,
                 servingModelId = BackendService.servingModelId,
+                expectedResolution = currentWidth to currentHeight,
                 expectedModelId = modelId,
                 onHealthy = {
                     isCheckingBackend = false
@@ -1906,8 +1907,8 @@ fun ModelRunScreen(
     // Remote mode starts its health check only after /select has been sent
     // (in the hasInitialized effect); checking in parallel could see the host
     // still Ready on a previous model and race the switch.
-    LaunchedEffect(Unit) {
-        if (!isRemote) {
+    LaunchedEffect(hasInitialized) {
+        if (hasInitialized && !isRemote) {
             awaitBackendReady()
         }
     }

@@ -25,4 +25,8 @@
     <string name="about_upstream_license">Upstream license</string>
     <string name="about_devices">Device support</string>
     <string name="about_link_error">No browser available to open this link</string>
+    <string name="api_loading">Starting the API…</string>
+    <string name="api_serving">API ready · %1$s</string>
+    <string name="api_no_model">API ready. Download or import a local model to generate images.</string>
+    <string name="api_remote_paused">The local API is paused while using a remote host.</string>
 </resources>

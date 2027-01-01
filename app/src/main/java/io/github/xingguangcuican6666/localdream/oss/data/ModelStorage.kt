@@ -228,7 +228,7 @@ object ModelStorage {
         return download is ModelDownloadService.DownloadState.Downloading ||
             download is ModelDownloadService.DownloadState.Extracting ||
             backend is BackendService.BackendState.Starting ||
-            backend is BackendService.BackendState.Running
+            (backend is BackendService.BackendState.Running && BackendService.servingModelId.value != "")
     }
 
     /**

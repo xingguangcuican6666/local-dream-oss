@@ -53,6 +53,17 @@ class Routes(unittest.TestCase):
         with self.assertRaises(openai.NotFoundError):
             self.api.models.retrieve("other")
 
+    def test_empty_catalog(self):
+        empty = self.client("empty")
+        self.assertEqual(empty.models.list().data, [])
+        with self.assertRaises(openai.AuthenticationError):
+            empty.with_options(api_key="wrong").models.list()
+        with self.assertRaises(openai.NotFoundError):
+            empty.models.retrieve("local-dream")
+        with self.assertRaises(openai.APIStatusError) as error:
+            empty.images.generate(model="local-dream", prompt="render")
+        self.assertEqual(error.exception.status_code, 503)
+
     def test_generation(self):
         response = self.api.images.generate(
             model="gpt-image-1", prompt="月光", size="auto", n=2, quality="high",

@@ -2,11 +2,14 @@
 #include <iostream>
 #include "OpenAiCompat.hpp"
 
-int main(int argc, char **) {
+int main(int argc, char **argv) {
   httplib::Server server;
   OpenAiRouteOptions opts{false, true, "secret", "test-model", argc > 1};
   opts.generation_defaults = {{"steps", 8}, {"cfg", 1.0}, {"width", 896}, {"height", 1152}};
-  registerOpenAiRoutes(server, opts,
+  if (argc > 1 && std::string(argv[1]) == "empty") {
+    registerOpenAiRoutes(server, opts, {});
+  } else {
+    registerOpenAiRoutes(server, opts,
       [](const nlohmann::json &item, const OpenAiProgress &progress) {
         if (item["prompt"] == "fail") throw std::runtime_error("fixture error");
         if (item["prompt"] != "render")
@@ -19,6 +22,7 @@ int main(int argc, char **) {
           for (int i = 1; i <= 4; ++i) progress(i, 4, encoded);
         return OpenAiResult{encoded, 1, 1};
       });
+  }
   int port = server.bind_to_any_port("127.0.0.1");
   if (port <= 0) return 1;
   std::cout << port << std::endl;

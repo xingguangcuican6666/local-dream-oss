@@ -11,7 +11,7 @@
     <string name="listen_on_all_addresses">LAN からのアクセスを許可</string>
     <string name="listen_on_all_addresses_hint">同じネットワーク上の他のデバイスからバックエンド（ポート 8081）にアクセスできるようにします。オフの場合はローカルのみ。</string>
     <string name="openai_compat_api">OpenAI 互換 API</string>
-    <string name="openai_compat_api_hint">http://127.0.0.1:8081/v1 でモデルの確認、ストリーミング画像生成、編集、チャットでの画像生成ができます。</string>
+    <string name="openai_compat_api_hint">アプリを開くと http://127.0.0.1:8081/v1 が起動します。モデルは初回の画像生成または編集時に読み込まれます。</string>
     <string name="studio_visibility">キーの表示切り替え</string>
     <string name="openai_api_key">ローカル API キー</string>
     <string name="openai_api_key_hint">任意です。空欄なら認証不要、設定すると OpenAI 互換ルートで `Authorization: Bearer &lt;key&gt;` が必須になります。</string>
@@ -536,7 +536,7 @@
     <string name="model_storage_access_lost">「すべてのファイルへのアクセス」がオフになったため、Download フォルダのモデルを読み込めません。</string>
     <string name="model_storage_grant">アクセスを許可</string>
     <string name="model_storage_no_access">「すべてのファイルへのアクセス」が許可されませんでした</string>
-    <string name="model_storage_busy">ダウンロードと生成が終わるまでお待ちください</string>
+    <string name="model_storage_busy">ダウンロードと生成が完了したら、ローカル API をオフにしてからモデルを移動してください。</string>
     <string name="model_storage_move_title">モデルを移動しますか？</string>
     <string name="model_storage_move_confirm">%1$s のモデルと埋め込みを %2$s に移動します。完了するまで Local Dream OSS を開いたままにしてください。</string>
     <string name="model_storage_moving">モデルを移動中…</string>

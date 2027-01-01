@@ -78,6 +78,9 @@ class BackendService : Service() {
         private const val IDLE_GRACE_MS = 1500L
 
         const val ACTION_STOP = "io.github.xingguangcuican6666.localdream.oss.STOP_GENERATION"
+        const val ACTION_START_API = "io.github.xingguangcuican6666.localdream.oss.START_API"
+        const val ACTION_RELEASE = "io.github.xingguangcuican6666.localdream.oss.RELEASE_BACKEND"
+        internal const val BACKEND_TYPE_EMPTY = "empty"
         const val ACTION_RESTART = "io.github.xingguangcuican6666.localdream.oss.RESTART_BACKEND"
 
         // Brings the service up as a foreground service without touching any
@@ -172,6 +175,10 @@ class BackendService : Service() {
         val listenOnAll: Boolean,
         val openAiApiEnabled: Boolean,
         val openAiApiKey: String,
+        val useImg2img: Boolean,
+        val lowRam: Boolean,
+        val sequentialDit: Boolean,
+        val lazyApi: Boolean,
     )
 
     override fun onCreate() {
@@ -204,13 +211,31 @@ class BackendService : Service() {
         when (intent?.action) {
             ACTION_STOP -> serviceScope.launch { requestStop(startId) }
 
+            // A local screen releases its claim after generation. Keep the
+            // API listener available, but never ignore an explicit host stop.
+            ACTION_RELEASE -> serviceScope.launch {
+                if (desired?.openAiApiEnabled != true ||
+                    !getSharedPreferences("app_prefs", MODE_PRIVATE).getBoolean("enable_openai_api", true) ||
+                    RemoteHostService.isRunning.value || process?.isAlive != true
+                ) {
+                    requestStop(startId)
+                }
+            }
+
             // Foreground promotion only; no backend change.
             ACTION_STANDBY -> {}
 
             else -> {
                 val forceRestart = intent?.action == ACTION_RESTART
                 val config = parseConfig(intent)
-                serviceScope.launch { requestStart(config, forceRestart) }
+                val automatic = intent?.action == ACTION_START_API
+                serviceScope.launch {
+                    when {
+                        automatic && RemoteHostService.isRunning.value -> Unit
+                        automatic && config?.openAiApiEnabled != true -> requestStop(startId)
+                        else -> requestStart(config, forceRestart)
+                    }
+                }
             }
         }
 
@@ -243,14 +268,24 @@ class BackendService : Service() {
         if (listenOnAllRequested && !listenOnAll) {
             Log.w(TAG, "LAN listen requested without permission; binding localhost only")
         }
+        val apiEnabled = preferences.getBoolean("enable_openai_api", true)
+        val lowRam = when (backendType) {
+            "sdxl", "sdxlmnn" -> preferences.getBoolean("sdxl_lowram", true)
+            "anima" -> preferences.getBoolean("anima_lowram", true)
+            else -> isDitBackend(backendType) && preferences.getBoolean("dit_lowram", false)
+        }
         return BackendConfig(
             modelId,
             backendType,
             width,
             height,
             listenOnAll,
-            preferences.getBoolean("enable_openai_api", true),
+            apiEnabled,
             preferences.getString("openai_api_key", "")?.trim().orEmpty(),
+            preferences.getBoolean("use_img2img", true),
+            lowRam,
+            backendType == "anima" && lowRam && preferences.getBoolean("anima_seq_dit", false),
+            apiEnabled && !RemoteHostService.isRunning.value && backendType != BACKEND_TYPE_UPSCALER,
         )
     }
 
@@ -509,8 +544,7 @@ class BackendService : Service() {
                 return false
             }
 
-            val preferences = this.getSharedPreferences("app_prefs", MODE_PRIVATE)
-            val useImg2img = preferences.getBoolean("use_img2img", true)
+            val useImg2img = config.useImg2img
             // Part of the config (captured at command time in parseConfig) so
             // reconcile() restarts the process when the bind address
             // requirement changes instead of reusing a mismatched one.
@@ -518,7 +552,10 @@ class BackendService : Service() {
             val openAiApiEnabled = config.openAiApiEnabled
             val openAiApiKey = config.openAiApiKey
 
-            val command = if (backendType == BACKEND_TYPE_UPSCALER) {
+            val empty = backendType == BACKEND_TYPE_EMPTY
+            val command = if (empty) {
+                mutableListOf(executableFile.absolutePath, "--port", "8081")
+            } else if (backendType == BACKEND_TYPE_UPSCALER) {
                 // Same invocation as the standalone upscale screen's private
                 // process; run through this service so host mode gets the
                 // usual reconcile/stop-grace lifecycle and --listen_all.
@@ -541,6 +578,7 @@ class BackendService : Service() {
                     "8081",
                 )
             }
+            if (config.lazyApi) command += "--lazy_api"
             // DiT types load libdit_engine.so and its FastRPC skel from the
             // native library directory they ship in, not the QNN runtime dir.
             val ditEngineDir = if (isDitBackend(backendType)) DitEngine.dir(this) else null
@@ -555,7 +593,7 @@ class BackendService : Service() {
                     command += "--dit_convrot"
                     // ConvRot keeps the DiT resident (te=disk). The low-memory
                     // toggle switches to all=disk so each stage is freed after use.
-                    if (preferences.getBoolean("dit_lowram", false)) {
+                    if (config.lowRam) {
                         command += "--lowram"
                     }
                 }
@@ -564,7 +602,7 @@ class BackendService : Service() {
                 // two paths explicit so generation and upscaling can coexist
                 // in the same backend process.
                 command += listOf("--qnn_lib_dir", runtimeDir.absolutePath)
-            } else if (backendType != "sd15cpu" && backendType != "sdxlmnn" &&
+            } else if (!empty && backendType != "sd15cpu" && backendType != "sdxlmnn" &&
                 backendType != BACKEND_TYPE_UPSCALER
             ) {
                 command += listOf("--lib_dir", runtimeDir.absolutePath)
@@ -594,12 +632,12 @@ class BackendService : Service() {
                     )
                 }
             }
-            if (File(modelsDir, "V_PRED").exists()) {
+            if (!empty && File(modelsDir, "V_PRED").exists()) {
                 command += "--use_v_pred"
             }
             // The upscaler-mode process takes no safety-checker flag (same as
             // the standalone upscale screen's own invocation).
-            if (BuildConfig.FLAVOR == "filter" && backendType != BACKEND_TYPE_UPSCALER) {
+            if (!empty && BuildConfig.FLAVOR == "filter" && backendType != BACKEND_TYPE_UPSCALER) {
                 command += listOf(
                     "--safety_checker",
                     File(filesDir, "safety_checker.mnn").absolutePath,
@@ -608,14 +646,14 @@ class BackendService : Service() {
             // SDXL and Anima are the large NPU formats that benefit from
             // per-stage load/release. They share the same backend --lowram flag
             // but keep separate UI toggles so each can opt in independently.
-            if ((backendType == "sdxl" || backendType == "sdxlmnn") && preferences.getBoolean("sdxl_lowram", true)) {
+            if ((backendType == "sdxl" || backendType == "sdxlmnn") && config.lowRam) {
                 command += "--lowram"
             }
-            if (backendType == "anima" && preferences.getBoolean("anima_lowram", true)) {
+            if (backendType == "anima" && config.lowRam) {
                 command += "--lowram"
                 // Aggressive variant: never hold both DiT halves resident at
                 // once, so 12GB devices can run Anima low-RAM. Slower per step.
-                if (preferences.getBoolean("anima_seq_dit", false)) {
+                if (config.sequentialDit) {
                     command += "--anima_seq_dit"
                 }
             }

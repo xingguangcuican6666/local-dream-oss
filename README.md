@@ -57,11 +57,16 @@ Signing uses the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PA
 
 ## Serve the OpenAI Images API from your phone
 
-Start a model in Local Dream OSS and enable the OpenAI-compatible API. The base URL
-on the device is `http://127.0.0.1:8081/v1`. From another device, enable LAN
-access and replace 127.0.0.1 with the phone's address. Use a trusted network.
-The optional Bearer key protects model and inference requests. Download links carry their own access tokens. Restart the backend
-after changing the key or the API switch.
+With the OpenAI-compatible API enabled, opening Local Dream OSS in local mode starts
+the server at `http://127.0.0.1:8081/v1`. It serves the selected local model or
+the first compatible installed model. The first image generation or edit request loads
+the model. Checking `/health` or listing models keeps the weights unloaded.
+If no model is available, `GET /v1/models` returns an empty list and generation
+returns HTTP 503. Download or import a local model in the app to get started.
+
+For access from another device, set a Bearer key, enable LAN access on a trusted
+network and replace 127.0.0.1 with the phone's address. Download links carry
+their own access tokens. Changes to the API switch and key apply automatically.
 
 ```python
 import base64

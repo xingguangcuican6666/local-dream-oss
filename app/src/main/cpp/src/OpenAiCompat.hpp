@@ -665,6 +665,17 @@ inline void registerOpenAiRoutes(httplib::Server &server, OpenAiRouteOptions opt
                                   httplib::Response &res) {
     try {
       requireOpenAiAuthorization(req, opts);
+      // With no installed model the API is still discoverable, but aliases
+      // must not advertise a model or dispatch to an empty callback.
+      if (!generate) {
+        if (req.method == "GET" && req.path == "/v1/models") {
+          res.set_content(R"({"object":"list","data":[]})", "application/json");
+          return;
+        }
+        if (req.method == "GET")
+          throw OpenAiHttpError(404, "Model not found", "invalid_request_error", "model");
+        throw OpenAiHttpError(503, "Install a local image model first", "server_error");
+      }
       if (req.method == "GET") {
         bool list = req.path == "/v1/models";
         std::string id = list ? opts.active_model : req.matches[1].str();

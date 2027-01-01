@@ -290,6 +290,7 @@ fun ModelListScreen(navController: NavController, modifier: Modifier = Modifier)
     val permissionRequired = remoteRepository.requiresLan && !lanGranted
     val preferences = remember(context) { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
     val openSettings = { context.startActivity(LocalNetworkPermission.settingsIntent(context)) }
+    LocalApiStartup(preferences, modelRepository, studio, remoteActive, lanGranted)
 
     var showFirstLaunchNote by rememberSaveable { mutableStateOf(false) }
 

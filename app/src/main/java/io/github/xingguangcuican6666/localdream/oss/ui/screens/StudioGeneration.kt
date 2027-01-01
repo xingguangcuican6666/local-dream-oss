@@ -75,7 +75,14 @@ internal class StudioGeneration(private val context: Context) {
                     },
                 )
                 started = true
-                checkBackendHealth(BackendService.backendState, BackendService.servingModelId, model.id, { ready = true }, { ready = false })
+                checkBackendHealth(
+                    BackendService.backendState,
+                    BackendService.servingModelId,
+                    model.id,
+                    onHealthy = { ready = true },
+                    onUnhealthy = { ready = false },
+                    expectedResolution = params.width to params.height,
+                )
             }
             currentCoroutineContext().ensureActive()
             check(ready) { context.getString(R.string.backend_failed) }
@@ -132,7 +139,7 @@ internal class StudioGeneration(private val context: Context) {
                         host.stopHostBackendAsync(model.id)
                     } else {
                         runCatching {
-                            context.startForegroundService(Intent(context, BackendService::class.java).setAction(BackendService.ACTION_STOP))
+                            context.startForegroundService(Intent(context, BackendService::class.java).setAction(BackendService.ACTION_RELEASE))
                         }
                     }
                 }
